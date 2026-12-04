@@ -249,7 +249,7 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
     <div class="col">
       <h2>Five minutes</h2>
       <p>The garden gate is locked and the power is off. Find a fuse, fit it in the fuse box, take the gate key from the safe, and leave by the gate. The thing you need next makes a sound. Follow it.</p>
-      <p>If you hear stone scraping, put your torch on it. Whatever you're lighting can't move. Whatever you aren't, can.</p>
+      <p>If you hear stone scraping, put your torch on it. Whatever you're lighting can't move. Whatever you aren't, can. If one is standing in your way, walk into it: you can shove it aside, slowly.</p>
       <p>The torch drains while it's on, and outside its beam you will see nothing at all. Spare batteries are rare.</p>
       <p><span class="kb">Walk with <kbd>W A S D</kbd>, look with the mouse. <kbd>Right click</kbd> or <kbd>F</kbd> switches the torch. <kbd>Left click</kbd> or <kbd>E</kbd> uses what you're looking at.</span><span class="tap">Left thumb walks, right thumb looks. There are buttons for the torch and for using things.</span></p>
       <button class="btn" id="start">Start the clock</button>
@@ -2678,6 +2678,24 @@ function updateGate(e) {
   if (GATE.open > 0.7 && M[GATE.cz][GATE.cx] === 'G') { M[GATE.cz][GATE.cx] = ','; G.pcx = -1; G.flankCell = -1; }
 }
 
+// A statue standing in a doorway, held there by the torch, used to shut the player in the room for good. So the player can
+// shoulder one aside by walking into it: it grinds along at half walking pace, and shunts on any other statue it is pushed
+// against. This is the one way a statue is ever seen to move, and it is the player doing the moving.
+const PUSH = 0.5;                 // how much of the player's pace a pushed statue takes up
+const pushable = a => !a.hidden && (a.human === undefined || a.lit);      // a player's statue, unseen, is wherever its own machine says
+function shunt(a, dx, dz, chain) {
+  const ox = a.x, oz = a.z;
+  chain.push(a);
+  slide(a, dx, dz, 0.28);
+  for (const b of G.angels) {
+    if (b === a || b.hidden) continue;
+    const was = Math.hypot(b.x - ox, b.z - oz), ux = b.x - a.x, uz = b.z - a.z, d = Math.hypot(ux, uz);
+    if (d >= SEP || d >= was || d < 0.001) continue;                       // not touching, or no nearer than it was
+    if (pushable(b) && chain.indexOf(b) < 0) shunt(b, ux / d * (SEP - d), uz / d * (SEP - d), chain);
+    if (Math.hypot(b.x - a.x, b.z - a.z) < Math.min(SEP - 0.004, was)) { a.x = ox; a.z = oz; break; }      // no room beyond that one: this one stays put
+  }
+  if (Math.hypot(a.x - ox, a.z - oz) > 0.0005) a.shoved = ctx.currentTime + 0.15;      // stone on the floor: it scrapes
+}
 function movePlayer(dt) {
   const turnKeys = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
   P.yaw += turnKeys * 2.4 * dt;
@@ -2693,9 +2711,15 @@ function movePlayer(dt) {
   // A statue is solid stone: walk round it.
   for (const a of G.angels) {
     if (a.hidden && !stat) continue;
-    const dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz);
+    let dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz);
     const keep = stat ? SEP : a.human !== undefined ? 0.45 : a.pose === 2 ? 0.9 : 0.62;      // a player's statue can get right up against you
     if (d < keep && d > 0.001) {
+      if (!stat && pushable(a)) {            // lean on it and it gives, if there is anywhere for it to go
+        const bx = a.x, bz = a.z;
+        shunt(a, -dx / d * (keep - d) * PUSH, -dz / d * (keep - d) * PUSH, []);
+        if (!G.said.push && Math.hypot(a.x - bx, a.z - bz) > 0.0005) { G.said.push = true; say('It gives, if you lean on it.'); }
+        dx = P.x - a.x; dz = P.z - a.z; d = Math.hypot(dx, dz) || 0.001;
+      }
       const nx = a.x + dx / d * keep, nz = a.z + dz / d * keep;
       if (!hits(nx, nz, 0.3)) { P.x = nx; P.z = nz; } else { P.x = ox; P.z = oz; }
     }
@@ -2961,7 +2985,7 @@ function updateAudio(e) {
   const now = ctx.currentTime;
   for (const a of G.angels) {
     setPos(a.pan, a.x, 1.2, a.z);
-    const g = a.moving ? 1 : 0;
+    const g = a.moving || a.shoved > now ? 1 : 0;
     if (g !== a.g) { a.g = g; a.gain.gain.setTargetAtTime(g, now, g ? 0.07 : 0.03); }
     const occ = a.see ? 5200 : 1100;
     if (occ !== a.occ) { a.occ = occ; a.lp.frequency.setTargetAtTime(occ, now, 0.12); }
@@ -3782,7 +3806,7 @@ function mpSendState(e) {          // survivor: what is where, for everybody els
   G.mp.sendAt = e + 0.066;
   netSend({ t: 's', to: 'all', e: r2(e), p: [r2(P.x), r2(P.z), r3(P.yaw), r3(P.pitch)], beam: r2(G.beam * G.fade), stage: G.stage, spd: r2(G.speed || 1),
     taken: G.picks.map(p => p.taken ? 1 : 0), gate: r2(GATE.open), lamp: r2(LAMP.level),
-    a: G.angels.map(a => [r2(a.x), r2(a.z), r3(a.face), a.pose, r2(a.jaw), r2(a.grin), r2(a.tall), a.lit ? 1 : 0, a.moving ? 1 : 0, a.hidden ? 1 : 0]) });
+    a: G.angels.map(a => [r2(a.x), r2(a.z), r3(a.face), a.pose, r2(a.jaw), r2(a.grin), r2(a.tall), a.lit ? 1 : 0, a.moving || a.shoved > ctx.currentTime ? 1 : 0, a.hidden ? 1 : 0]) });
 }
 function mpApply(d) {              // statue player: the survivor's machine says this is how things stand
   if (!G || !G.mp || G.mp.role !== 'statue' || G.over) return;
@@ -3850,7 +3874,10 @@ function tickStatue(now) {         // a statue player's frame
     movePlayer(dt);
     const dx = P.x - SV.x, dz = P.z - SV.z, d = Math.hypot(dx, dz);                // do not walk through the survivor
     if (d < 0.5 && d > 0.001 && !hits(SV.x + dx / d * 0.5, SV.z + dz / d * 0.5, 0.3)) { P.x = SV.x + dx / d * 0.5; P.z = SV.z + dz / d * 0.5; }
-  } else if (me.sx !== undefined && Math.hypot(P.x - me.sx, P.z - me.sz) > 0.3) { P.x = me.sx; P.z = me.sz; }   // seen: back to where they saw me
+  } else if (me.sx !== undefined) {              // seen: back to where they saw me, and along with them if they push me
+    if (Math.hypot(P.x - me.sx, P.z - me.sz) > 0.3) { P.x = me.sx; P.z = me.sz; }
+    else if (me.lit) { P.x += (me.sx - P.x) * k; P.z += (me.sz - P.z) * k; }
+  }
   if (me.hidden) { if (cellAt(Math.floor(P.x / CS), Math.floor(P.z / CS)) === '.') { G.homeX = P.x; G.homeZ = P.z; } else { P.x = G.homeX; P.z = G.homeZ; } }   // unseen, it cannot leave the house
   me.x = P.x; me.z = P.z;
   if (held !== G.held) { G.held = held; $('hint').hidden = !held; $('hint').textContent = held ? 'Seen. You cannot move.' : ''; }

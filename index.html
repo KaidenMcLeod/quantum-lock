@@ -3076,7 +3076,7 @@ function finish(e) {
   if (document.exitPointerLock && locked()) document.exitPointerLock();
   $('lockHint').hidden = true; $('hint').hidden = true;
   if (G.mp) {
-    const o = { t: 'over', to: 'all', won: G.won, cause: G.cause, by: G.by, death: G.death, score: score().total,
+    const o = { t: 'over', to: 'all', won: G.won, cause: G.cause, by: G.by, death: G.death, dby: G.deathBy, score: score().total,
       pts: G.angels.map(a => a.human !== undefined ? [r2(a.seenT || 0), r2(a.nearT || 0), Math.hypot(a.x - P.x, a.z - P.z) < 8 ? 1 : 0] : null) };
     netSend(o);
     if (NET.role === 'host') matchOver(o);
@@ -3091,165 +3091,486 @@ function win(e) {
 function scare() {
   if (!G || G.over) return;
   G.death = pickDeath();
+  G.deathBy = G.cause === 'caught' && G.by !== undefined ? G.by : G.angels.reduce((b, a) => !a.hidden && Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(G.angels[b].x - P.x, G.angels[b].z - P.z) ? a.i : b, 0);
   finish(ctx.currentTime - G.t0);
   if (navigator.vibrate) { try { navigator.vibrate([200, 60, 400]); } catch (e) { /* ignore */ } }
-  playDeath(G.death, () => { if (mode === 'game') ending('You blinked.', G.cause === 'caught' ? 'It reached you with ' + mmss(DURATION - G.endedAt) + ' still on the clock.' : 'Time ran out with the gate still shut.'); });
+  playDeath(G.death, () => { if (mode === 'game') ending('You blinked.', G.cause === 'caught' ? 'It reached you with ' + mmss(DURATION - G.endedAt) + ' still on the clock.' : 'Time ran out with the gate still shut.'); }, G.deathBy);
 }
 
 /* ============================ the ways to go ============================ */
 // Six of them, drawn as cartoons on a canvas of their own, and so gruesome that they are silly. One is picked at random,
 // never the same twice running. In multiplayer everybody watches the same one.
+// Everything is inked: a shape is filled and then given a dark edge, and a limb is a fat line drawn twice. The scene is 1000
+// units wide with the floor at dGy; the statue stands on the left and the survivor on the right, in the light of the torch
+// they have dropped.
 const DEATHS = ['pop', 'chomp', 'fold', 'yank', 'spin', 'flat'];
 let lastDeath = -1;
 const pickDeath = () => { let k; do { k = Math.floor(Math.random() * DEATHS.length); } while (k === lastDeath); lastDeath = k; return k; };
 const rr = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };      // the same "random" number for the same n, every frame
 const ease = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const RED = '#b3121a', COAT = '#3b4252', SKIN = '#d9a98a', BONE = '#eee9d8';
-function dHat(c) { c.fillStyle = '#15161a'; c.fillRect(-36, 0, 72, 7); c.fillRect(-23, -44, 46, 46); c.fillStyle = '#6b1a1f'; c.fillRect(-23, -10, 46, 9); }
-function dHead(c, x, y, o) {
-  c.save(); c.translate(x, y); c.scale(o.hx || 1, o.hy || 1);
-  c.fillStyle = o.red ? '#e0725a' : SKIN; c.beginPath(); c.arc(0, 0, 28, 0, 7); c.fill();
-  for (const s of [-1, 1]) { c.fillStyle = '#fff'; c.beginPath(); c.arc(s * 11, -4, 7 * (o.eyes || 1), 0, 7); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(s * 11, -4, 2.6, 0, 7); c.fill(); }
-  c.fillStyle = '#3a1512'; c.beginPath(); c.ellipse(0, 14, 7, 4 + 7 * (o.gape || 0), 0, 0, 7); c.fill();
-  if (o.hat !== false) { c.translate(0, -30); dHat(c); }
+const INK = '#0d0b0a', RED = '#b3121a', RED2 = '#7c0c13', REDHI = '#e6585e', COAT = '#3d4c66', SKIN = '#e0b08e', BONE = '#eee9d8', TROU = '#2a2c33', BOOT = '#17140f', BAND = '#7a1d22';
+let dc = null, dGy = 0, dHH = 0, dWho = 0;          // the canvas being drawn on, the floor, the height of the scene, and which statue it is
+const dRGB = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const dMix = (a, b, k) => { const p = dRGB(a), q = dRGB(b); return 'rgb(' + p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(',') + ')'; };
+const dFill = (col, lw) => { dc.fillStyle = col; dc.fill(); if (lw !== 0) { dc.strokeStyle = INK; dc.lineWidth = lw || 4; dc.lineJoin = 'round'; dc.stroke(); } };
+const dEll = (x, y, rx, ry, col, lw, rot) => { dc.beginPath(); dc.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot || 0, 0, 7); dFill(col, lw); };
+const dDot = (x, y, r) => { dc.moveTo(x + r, y); dc.arc(x, y, Math.max(0.01, r), 0, 7); };              // one more round thing in the path being made
+function dRR(x, y, w, h, r) { const c = dc; r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function dLimb(pts, w, col) {       // a fat line with an inked edge: arms, legs, bones
+  const c = dc; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.strokeStyle = INK; c.lineWidth = w + 7; c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke();
+}
+const dShadow = (x, w) => { dc.fillStyle = 'rgba(0,0,0,0.42)'; dc.beginPath(); dc.ellipse(x, dGy + 6, Math.max(1, w), Math.max(1, w * 0.13), 0, 0, 7); dc.fill(); };
+
+function dStage() {                 // a room of the house: striped paper, a rail, floorboards, and the dropped torch lighting it from the right
+  const c = dc, gy = dGy, H = dHH, fl = gy - 36;
+  c.fillStyle = '#17131a'; c.fillRect(-60, -60, 1120, fl + 60);
+  c.fillStyle = 'rgba(255,255,255,0.028)'; for (let x = -30; x < 1060; x += 58) c.fillRect(x, -60, 24, fl + 60);
+  c.fillStyle = '#231a13'; c.fillRect(-60, fl - 78, 1120, 78);
+  c.fillStyle = '#0e0a08'; c.fillRect(-60, fl - 82, 1120, 7); c.fillRect(-60, fl - 9, 1120, 9);
+  c.save(); c.translate(842, fl - 250); c.rotate(0.07); dRR(-44, -56, 88, 112, 4); dFill('#3a2a17', 4); dRR(-33, -45, 66, 90, 2); dFill('#15130f', 3);                // a portrait, hung a little crooked
+  dEll(0, -8, 15, 18, '#2c2a25', 0); dEll(0, 30, 26, 22, '#2c2a25', 0); c.restore();
+  const g = c.createLinearGradient(0, fl, 0, H); g.addColorStop(0, '#33261a'); g.addColorStop(1, '#17110b'); c.fillStyle = g; c.fillRect(-60, fl, 1120, H - fl + 60);
+  c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 2.5; c.beginPath();
+  const rows = [0]; for (let i = 1; i <= 6; i++) { const y = fl + (H - fl + 20) * Math.pow(i / 6, 1.7); rows.push(y - fl); c.moveTo(-60, y); c.lineTo(1060, y); }
+  for (let i = 0; i < 22; i++) { const r = i % 6, x = rr(i + 50) * 1120 - 60; c.moveTo(x, fl + rows[r]); c.lineTo(x + (x - 500) * 0.04 * (r + 1), fl + rows[r + 1]); }
+  c.stroke();
+  // the torch, where it fell, and what it lights
+  const lg = c.createRadialGradient(600, gy - 120, 40, 560, gy - 110, 640); lg.addColorStop(0, 'rgba(255,208,140,0.34)'); lg.addColorStop(0.55, 'rgba(255,196,120,0.12)'); lg.addColorStop(1, 'rgba(255,196,120,0)');
+  c.fillStyle = lg; c.fillRect(-60, -60, 1120, H + 120);
+  const bg = c.createLinearGradient(880, 0, 200, 0); bg.addColorStop(0, 'rgba(255,225,160,0.30)'); bg.addColorStop(1, 'rgba(255,225,160,0)');
+  c.fillStyle = bg; c.beginPath(); c.moveTo(884, gy + 30); c.lineTo(170, gy - 18); c.lineTo(170, gy + 76); c.closePath(); c.fill();
+  c.save(); c.translate(912, gy + 34); c.rotate(-0.06); dRR(-4, -9, 64, 18, 5); dFill('#2b2c30', 3.5); dRR(-22, -13, 22, 26, 4); dFill('#3b3d43', 3.5); dEll(-23, 0, 5, 11, '#fff1c4', 2.5); c.restore();
+}
+function dHat(k) {                  // a bowler with a band. Its place is the middle of the brim
+  const c = dc; c.save(); if (k) c.scale(k, k);
+  c.beginPath(); c.moveTo(-25, 0); c.bezierCurveTo(-28, -52, 28, -52, 25, 0); c.closePath(); dFill('#1d1e25', 4);
+  c.fillStyle = BAND; c.fillRect(-24, -12, 48, 9);
+  dEll(0, 0, 40, 7, '#1d1e25', 4);
+  c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(-4, -18, 17, 3.5, 4.5); c.stroke();
   c.restore();
 }
-function dFig(c, x, y, o) {         // the survivor. o squashes them, turns them, blows them up and takes bits off
+function dSweat(x, y, t) {          // fright, flying off them in drops
+  const c = dc;
+  for (let i = 0; i < 4; i++) {
+    const ph = (t * 2.3 + i * 0.27) % 1, a = -0.45 - i * 0.75, d = 38 + 36 * ph, r = 5 * (1 - ph * 0.5);
+    c.save(); c.translate(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85); c.rotate(a + Math.PI / 2); c.globalAlpha = 1 - ph;
+    c.beginPath(); c.moveTo(0, -r * 2.2); c.quadraticCurveTo(r * 1.3, r * 0.4, 0, r); c.quadraticCurveTo(-r * 1.3, r * 0.4, 0, -r * 2.2); dFill('#c4e6f5', 2); c.restore();
+  }
+}
+function dHead(x, y, o) {
+  const c = dc, E = o.eyes || 1, g = o.gape || 0, fl = o.red || 0, lk = o.look || [-0.75, 0.1];
+  const sk = fl ? dMix(SKIN, o.blue ? '#8e6aa8' : '#dd4a32', Math.min(1, fl) * 0.8) : o.hollow ? '#c9a184' : SKIN;
+  c.save(); c.translate(x, y); c.rotate(o.nod || 0); c.scale(o.hx || 1, o.hy || 1);
+  if (o.back) { dEll(0, 0, 29, 29, sk, 4); c.beginPath(); c.arc(0, 0, 29, 2.75, 6.68); c.quadraticCurveTo(0, 14, -26.8, 11); c.closePath(); dFill('#3a2a1c', 3); }
+  else {
+    dEll(-28, 2, 6, 8, sk, 3); dEll(28, 2, 6, 8, sk, 3);
+    dEll(0, 0, 29, 29, sk, 4);
+    if (o.puff) { dEll(-19, 10, 9 + 5 * o.puff, 8 + 4 * o.puff, sk, 3); dEll(19, 10, 9 + 5 * o.puff, 8 + 4 * o.puff, sk, 3); }      // cheeks, holding it all in
+    for (const s of [-1, 1]) {
+      const ex = s * (11 + 2.5 * (E - 1)), ey = -5 - 1.5 * (E - 1);
+      if (o.hollow) { dEll(ex, ey, 7, 9, '#1c0d0b', 3); continue; }
+      dEll(ex, ey, 7.5 * E, 8.5 * E, '#fff', 3);
+      if (o.dazed) { c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(ex - 4, ey - 4); c.lineTo(ex + 4, ey + 4); c.moveTo(ex + 4, ey - 4); c.lineTo(ex - 4, ey + 4); c.stroke(); }
+      else { c.fillStyle = '#111'; c.beginPath(); c.arc(ex + lk[0] * 3.8 * E, ey + lk[1] * 4.4 * E, 2.7, 0, 7); c.fill(); }
+      c.strokeStyle = INK; c.lineWidth = 3.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 3, ey - 8.5 * E - 9); c.lineTo(s * 20, ey - 8.5 * E - 3); c.stroke();      // brows, up in the middle
+    }
+    if (o.puff) dEll(0, 17, 4, 4, '#3a0f0d', 2.5);
+    else if (g < 0.12) { c.strokeStyle = INK; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-8, 17); c.quadraticCurveTo(0, 12, 8, 17); c.stroke(); }
+    else {
+      const mw = 6 + 5 * Math.min(1, g), mh = 2.5 + 9 * g, my = 15 + 2.5 * g;
+      dEll(0, my, mw, mh, '#3a0f0d', 3);
+      if (g > 0.4 && !o.hollow) { c.fillStyle = '#cf5a66'; c.beginPath(); c.ellipse(0, my + mh * 0.45, mw * 0.6, mh * 0.4, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(-mw * 0.55, my - mh + 1.5, mw * 1.1, Math.min(4, mh * 0.35)); }
+    }
+  }
+  if (o.hat !== false) { c.translate(0, -26 - (o.hatUp || 0)); c.rotate(o.hatTilt || 0); dHat(); }
+  c.restore();
+}
+function dFig(x, y, o) {            // the survivor. o squashes them, turns them, blows them up, bends them and takes bits off
+  o = o || {};
+  const c = dc, R = o.round || 1, coat = R > 1 ? dMix(COAT, '#8298bd', Math.min(1, (R - 1) / 1.7)) : COAT;
+  const P = (px, py, a, L) => [px - Math.sin(a) * L, py + Math.cos(a) * L];
   c.save(); c.translate(x, y); c.rotate(o.rot || 0); c.scale(o.sx || 1, o.sy || 1);
-  const leg = (dx, a) => { if (a === null) return; c.save(); c.translate(dx, -95); c.rotate(a || 0); c.fillStyle = '#24262c'; c.fillRect(-9, 0, 18, 95); c.fillStyle = '#0c0c0e'; c.fillRect(-11, 85, 30, 12); c.restore(); };
-  const arm = (dx, a) => { if (a === null) return; c.save(); c.translate(dx, -182); c.rotate(a); c.fillStyle = COAT; c.fillRect(-8, 0, 16, 78); c.fillStyle = SKIN; c.beginPath(); c.arc(0, 84, 9, 0, 7); c.fill(); c.restore(); };
-  leg(-16, o.legL); leg(16, o.legR); arm(-40, o.armL === undefined ? 0.15 : o.armL);
-  c.fillStyle = COAT;
-  if (o.round) { c.beginPath(); c.ellipse(0, -142, 36 * o.round, 50 * o.round, 0, 0, 7); c.fill(); } else c.fillRect(-36, -190, 72, 100);
-  c.fillStyle = '#b9b3a2'; c.fillRect(-6, -188, 12, 56);
-  arm(40, o.armR === undefined ? -0.15 : o.armR);
-  dHead(c, 0, -218 - (o.round ? 48 * (o.round - 1) : 0), o);
+  const leg = (s, a, b) => {
+    if (a === null) return;
+    a = a || 0; const k = P(s * 15, -94, a, 47), f = P(k[0], k[1], a + (b || 0), 44);
+    dLimb([s * 15, -94, k[0], k[1], f[0], f[1]], 17, TROU);
+    c.save(); c.translate(f[0], f[1]); c.rotate(a + (b || 0)); dRR(-13 + s * 6, -3, 28, 14, 6); dFill(BOOT, 3.5); c.restore();
+  };
+  const arm = (s, a, b) => {
+    if (a === null) return;
+    const ax = s * (38 + 24 * (R - 1)), ay = -176 - 6 * (R - 1), k = P(ax, ay, a, 38), h = P(k[0], k[1], a + (b || 0), 36);
+    dLimb([ax, ay, k[0], k[1], h[0], h[1]], 15, coat); dEll(h[0], h[1], 9, 9, o.hollow ? '#c9a184' : SKIN, 3);
+  };
+  const legs = () => { leg(-1, o.legL, o.kneeL); leg(1, o.legR, o.kneeR); };
+  arm(-1, o.armL === undefined ? 0.15 : o.armL, o.bendL);
+  if (!o.legsFront) legs();
+  if (R > 1) {                      // blown up: a balloon in a coat
+    dEll(0, -140, 38 * R, 52 * R, coat, 4);
+    c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -140 - 50 * R); c.quadraticCurveTo(9 * R, -140, 0, -140 + 50 * R); c.stroke();
+    c.fillStyle = '#c9a24a'; for (let i = (o.lost || 0); i < 3; i++) { c.beginPath(); c.arc(8 * R, -140 + (i - 1) * 24 * R, 3.4, 0, 7); c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.ellipse(0, -140, 28 * R, 42 * R, 0, 3.5, 4.4); c.stroke();
+    dRR(-19, -140 - 52 * R - 6, 38, 12, 5); dFill(BAND, 3);
+  } else {
+    c.beginPath(); c.moveTo(-30, -192); c.lineTo(30, -192); c.quadraticCurveTo(40, -190, 40, -178); c.lineTo(36, -92); c.quadraticCurveTo(0, -82, -36, -92); c.lineTo(-40, -178); c.quadraticCurveTo(-40, -190, -30, -192); c.closePath(); dFill(coat, 4);
+    c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, o.back ? -190 : -160); c.lineTo(0, -88); c.stroke();
+    if (!o.back) {
+      c.beginPath(); c.moveTo(-11, -191); c.lineTo(11, -191); c.lineTo(0, -160); c.closePath(); c.fillStyle = '#d8d2c0'; c.fill();
+      c.fillStyle = '#c9a24a'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(6.5, -148 + i * 20, 3.2, 0, 7); c.fill(); }
+      c.save(); c.translate(12, -190); c.rotate(o.scarf === undefined ? -0.25 : o.scarf); dRR(-6, 0, 12, 36, 4); dFill(BAND, 3); c.restore();
+    }
+    dRR(-19, -199, 38, 12, 5); dFill(BAND, 3);
+  }
+  if (o.legsFront) legs();
+  arm(1, o.armR === undefined ? -0.15 : o.armR, o.bendR);
+  if (o.head !== false) dHead(0, -220 - 50 * (R - 1), o);
   c.restore();
 }
-function dStatue(c, x, y, o) {      // the statue: robe, hood, clawed arms, and a mouth that can be any size at all
-  c.save(); c.translate(x, y); c.rotate(o.lean || 0);
-  c.fillStyle = '#8f917f'; c.beginPath(); c.moveTo(-78, 0); c.lineTo(78, 0); c.lineTo(52, -200); c.lineTo(-52, -200); c.closePath(); c.fill();
-  c.fillStyle = '#7b7d6d'; for (let i = -2; i <= 2; i++) c.fillRect(i * 26 - 3, -150, 6, 150);
-  if (o.bulge) { c.fillStyle = '#8f917f'; c.beginPath(); c.ellipse(0, -200 + 185 * o.bulge, 74, 36, 0, 0, 7); c.fill(); }
-  for (const s of [-1, 1]) {
-    c.save(); c.translate(s * 46, -178); c.rotate(-s * 0.2 - (s > 0 ? 1.25 * (o.reach || 0) : -0.3 * (o.reach || 0)) - 2.5 * (o.up || 0) * (s > 0 ? 1 : 0.85));
-    c.fillStyle = '#9b9d8a'; c.fillRect(-10, 0, 20, 96);
-    c.fillStyle = '#c9cbb8'; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(k * 7 - 3.5, 94); c.lineTo(k * 7 + 3.5, 94); c.lineTo(k * 7, 130); c.fill(); }      // the nails
+const STONE = [                     // one for each statue in the game: its stone, its shade, its lights, its face; how broad and tall; what marks it out
+  { st: '#8f917f', sh: '#6c6e5e', hi: '#bdbfab', fc: '#d2d4c3', w: 1, h: 1 },
+  { st: '#a39274', sh: '#7b6c52', hi: '#cbbb9a', fc: '#e0d3b6', w: 1.15, h: 0.97, wreath: 1 },
+  { st: '#9b9d95', sh: '#73756e', hi: '#c4c6bd', fc: '#d9dbd2', w: 0.86, h: 1.1, irons: 1 },
+  { st: '#8a8c7c', sh: '#67695b', hi: '#b5b7a3', fc: '#cccebc', w: 0.92, h: 0.9, crack: 1, chain: 1 },
+  { st: '#666960', sh: '#494c45', hi: '#8c8f85', fc: '#a6a99f', w: 1, h: 1.04, long: 1 }
+];
+function dStatue(x, y, o) {         // the statue: robe, hood, long arms with long nails, and a mouth that can be any size at all
+  o = o || {};
+  const c = dc, S = STONE[dWho] || STONE[0], base = c.getTransform(), ln = o.lean || 0, L1 = 52, L2 = 50;
+  const P = (px, py, a, L) => [px - Math.sin(a) * L, py + Math.cos(a) * L];
+  c.save(); c.translate(x, y); c.rotate(ln); c.scale(S.w, S.h);
+  const arm = s => {
+    const ax = s * 48, ay = -184, tg = s > 0 ? o.hR : o.hL, r = o.reach || 0;
+    let a = s > 0 ? o.aR : o.aL, b = (s > 0 ? o.bR : o.bL) || 0;
+    if (tg) {                       // a hand sent to a place in the scene: the shoulder and elbow are worked out to put it there
+      const dx0 = tg[0] - x, dy0 = tg[1] - y, dx = (dx0 * Math.cos(ln) + dy0 * Math.sin(ln)) / S.w - ax, dy = (-dx0 * Math.sin(ln) + dy0 * Math.cos(ln)) / S.h - ay;
+      const l2 = L2 + (o.tip ? 42 : 0), d = clamp(Math.hypot(dx, dy), Math.abs(L1 - l2) + 1, L1 + l2 - 0.5), sg = dx >= 0 ? 1 : -1;
+      const f1 = Math.acos(clamp((L1 * L1 + d * d - l2 * l2) / (2 * L1 * d), -1, 1)), f2 = Math.acos(clamp((L1 * L1 + l2 * l2 - d * d) / (2 * L1 * l2), -1, 1));
+      a = Math.atan2(-dx, dy) + sg * f1; b = sg * (f2 - Math.PI);
+    } else if (a === undefined) a = -s * 0.2 - (s > 0 ? 1.25 * r : -0.3 * r) - 2.5 * (o.up || 0) * (s > 0 ? 1 : 0.85);
+    const e = P(ax, ay, a, L1), h = P(e[0], e[1], a + b, L2);
+    dLimb([ax, ay, e[0], e[1], h[0], h[1]], 23, s > 0 ? S.st : S.sh);
+    c.save(); c.translate(h[0], h[1]); c.rotate(a + b);
+    if (S.irons) { dRR(-14, -22, 28, 11, 3); dFill('#34342f', 3); }
+    for (let k = -1.5; k <= 1.5; k++) { c.beginPath(); c.moveTo(k * 6.4 - 3.4, 4); c.lineTo(k * 6.4 + 3.4, 4); c.lineTo(k * 9, 44 - Math.abs(k) * 4); c.closePath(); dFill(S.hi, 2); }      // nails as long as the fingers
+    dEll(0, 0, 13, 11, S.fc, 3.5);
     c.restore();
+  };
+  const robe = () => { c.beginPath(); c.moveTo(-86, 0); for (let i = 0; i < 4; i++) c.quadraticCurveTo(-64.5 + i * 43, -13, -43 + i * 43, 0); c.bezierCurveTo(70, -90, 58, -150, 52, -208); c.lineTo(-52, -208); c.bezierCurveTo(-58, -150, -70, -90, -86, 0); c.closePath(); };
+  if (o.only === 1) { arm(1); c.restore(); return; }             // just the near arm, to go over whatever it is holding
+  arm(-1);
+  robe(); dFill(S.st, 4.5);
+  c.save(); robe(); c.clip();
+  c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.moveTo(-90, 6); c.lineTo(-22, 6); c.lineTo(-30, -212); c.lineTo(-90, -212); c.fill();           // the side away from the torch
+  c.strokeStyle = S.sh; c.lineWidth = 5; c.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 17, -150); c.quadraticCurveTo(i * 26 + 5, -80, i * 31, -4); c.stroke(); }                   // folds
+  c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); for (let i = 0; i < 26; i++) dDot((rr(i + 7) - 0.5) * 150, -rr(i * 1.7 + 2) * 200, 1.5 + rr(i * 3.3) * 2.6); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); for (let i = 0; i < 14; i++) dDot((rr(i + 31) - 0.5) * 140, -rr(i * 2.9 + 5) * 200, 1.5 + rr(i * 4.1) * 2); c.fill();
+  if (o.spots) { c.fillStyle = RED; c.beginPath(); for (let i = 0; i < 16 * o.spots; i++) dDot((rr(i + 61) - 0.2) * 110, -20 - rr(i * 2.3 + 9) * 180, 3 + rr(i * 5.7) * 7); c.fill(); }
+  c.restore();
+  if (o.bulge) dEll(0, -196 + 180 * o.bulge, 82, 42, S.st, 4.5);                               // something going down
+  c.beginPath(); c.moveTo(-68, -148); c.quadraticCurveTo(0, -126, 68, -148); c.lineTo(50, -216); c.lineTo(-50, -216); c.closePath(); dFill(dMix(S.st, S.hi, 0.35), 4);      // the mantle over its shoulders
+  if (S.chain) { c.strokeStyle = '#3a3a36'; c.lineWidth = 3; for (let i = 0; i <= 8; i++) { const u = i / 8 * 2 - 1; c.beginPath(); c.ellipse(u * 44, -150 - 34 * u * u + 4, 6, 4.5, u, 0, 7); c.stroke(); } }
+  if (o.only !== -1) arm(1);
+  c.translate(0, -224); c.scale(o.head || 1, o.head || 1);
+  c.beginPath(); c.moveTo(-28, -50); c.quadraticCurveTo(-64, -88, -72, -36); c.quadraticCurveTo(-54, -54, -42, -40); c.closePath(); dFill(S.st, 4);        // the point of the hood, flopped back
+  dEll(0, 0, 58, 58, S.st, 4.5);
+  if (S.wreath) for (let i = 0; i < 9; i++) { const a = -2.78 + i * 0.305; dEll(Math.cos(a) * 57, Math.sin(a) * 57, 12, 5.5, '#6c7650', 2.5, a + 1.57 + (i % 2 ? 0.5 : -0.5)); }
+  dEll(0, 5, 41, 47, '#15150f', 0);
+  dEll(0, 7, 32, S.long ? 43 : 40, S.fc, 3.5);
+  c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.ellipse(-12, 8, 20, 38, 0, 1.6, 4.7); c.fill();
+  for (const s of [-1, 1]) {
+    dEll(s * 13, -9, 10.5, 8.5, '#2b2b22', 0);
+    c.save(); c.translate(s * 13, -9); c.rotate(s * 0.28); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 0, 7.5, o.blink ? 1 : o.wide ? 6.4 : 4.2, 0, 0, 7); c.fill(); c.restore();
   }
-  c.translate(0, -214); c.scale(o.head || 1, o.head || 1);
-  c.fillStyle = '#9b9d8a'; c.beginPath(); c.arc(0, 0, 56, 0, 7); c.fill();
-  c.fillStyle = '#17170f'; c.beginPath(); c.ellipse(0, 4, 39, 45, 0, 0, 7); c.fill();
-  c.fillStyle = '#cfd1c0'; c.beginPath(); c.ellipse(0, 6, 31, 39, 0, 0, 7); c.fill();
-  c.fillStyle = '#fff'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 12, -10, 7, o.blink ? 1 : 5, 0, 0, 7); c.fill(); }
-  const m = o.mouth === undefined ? 0.25 : o.mouth, mw = 20 + 8 * m, mh = 3 + 27 * m;
-  c.fillStyle = '#000'; c.beginPath(); c.ellipse(0, 20, mw, mh, 0, 0, 7); c.fill();
-  c.fillStyle = '#cfd1c0';
-  for (let k = -3; k <= 3; k++) {
-    const tx = k * mw / 3.7, len = Math.min(15, mh * 0.85);
-    c.beginPath(); c.moveTo(tx - 3.4, 20 - mh * 0.9); c.lineTo(tx + 3.4, 20 - mh * 0.9); c.lineTo(tx, 20 - mh * 0.9 + len); c.fill();
-    if (k < 3) { c.beginPath(); c.moveTo(tx, 20 + mh * 0.9); c.lineTo(tx + 6.8, 20 + mh * 0.9); c.lineTo(tx + 3.4, 20 + mh * 0.9 - len * 0.9); c.fill(); }
-  }
+  c.strokeStyle = S.sh; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -5); c.lineTo(-3, 5); c.lineTo(2, 6); c.stroke();
+  if (S.crack) { c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-11, -31); c.lineTo(-5, -19); c.lineTo(-13, -7); c.lineTo(-22, 4); c.moveTo(-13, -7); c.lineTo(-7, 3); c.stroke(); }
+  if (o.spots) { c.fillStyle = RED; c.beginPath(); for (let i = 0; i < 7 * o.spots; i++) dDot((rr(i + 91) - 0.4) * 56, -26 + rr(i * 3.1) * 40, (2.5 + rr(i * 6.3) * 5) / (o.head || 1)); c.fill(); }
+  const m = o.mouth === undefined ? 0.25 : o.mouth, mw = 21 + 9 * Math.min(1, m) + 12 * Math.max(0, m - 1), mh = 3 + 28 * Math.min(1, m) + 22 * Math.max(0, m - 1), my = 22 + 8 * Math.max(0, m - 1);
+  if (o.drool) { c.fillStyle = RED; for (let i = 0; i < 4; i++) { const dx = -14 + i * 9 + rr(i + 8) * 4, L = mh + (3 + 13 * rr(i + 3)) * o.drool; dRR(dx - 1.2, my, 2.4, L, 1.2); c.fill(); c.beginPath(); dDot(dx, my + L, 2); c.fill(); } }
+  c.beginPath(); c.ellipse(0, my, mw, mh, 0, 0, 7); c.fillStyle = '#000'; c.fill();
+  if (o.inside) { c.save(); c.clip(); c.setTransform(base); o.inside(); c.restore(); }          // whatever is in its mouth, seen through its mouth
+  c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.ellipse(0, my, mw, mh, 0, 0, 7); c.stroke();
+  const len = Math.min(17, mh * 0.85);                                                          // teeth all along both lips, as long as the mouth lets them be
+  for (let k = -3; k <= 3; k++) { const tx = k * mw / 3.7, ty = my - mh * Math.sqrt(Math.max(0, 1 - (tx / mw) * (tx / mw))) * 0.97; c.beginPath(); c.moveTo(tx - 3.6, ty); c.lineTo(tx + 3.6, ty); c.lineTo(tx, ty + len * (1 - 0.08 * Math.abs(k))); c.closePath(); dFill(S.fc, 1.5); }
+  for (let k = -3; k < 3; k++) { const tx = (k + 0.5) * mw / 3.7, ty = my + mh * Math.sqrt(Math.max(0, 1 - (tx / mw) * (tx / mw))) * 0.97; c.beginPath(); c.moveTo(tx - 3.6, ty); c.lineTo(tx + 3.6, ty); c.lineTo(tx, ty - len * 0.9); c.closePath(); dFill(S.fc, 1.5); }
   c.restore();
 }
-const dBlob = (c, x, y, r) => { c.fillStyle = RED; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); c.fill(); };
-function dGore(c, x, y, t, n, seed, power) {     // bits flying out from one place, and coming down again
-  for (let i = 0; i < n; i++) {
-    const a = rr(seed + i) * 6.283, v = (0.3 + rr(seed + i * 3.1)) * power, px = x + Math.cos(a) * v * t, py = y + Math.sin(a) * v * t * 0.8 - 170 * t + 560 * t * t;
-    if (i % 7 === 3) { const q = a + t * 9; c.strokeStyle = BONE; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(px - Math.cos(q) * 16, py - Math.sin(q) * 16); c.lineTo(px + Math.cos(q) * 16, py + Math.sin(q) * 16); c.stroke(); }
-    else dBlob(c, px, py, 4 + 10 * rr(seed + i * 7.7));
-  }
-}
-function dDrips(c, HH, t, seed, n) {             // what lands on the glass, and runs down it
-  for (let i = 0; i < n; i++) {
-    const x = rr(seed + i) * 1000, y = rr(seed + i * 2.3) * HH * 0.8, r = 14 + 42 * rr(seed + i * 5.1), k = clamp(t * 3 - rr(seed + i * 9.9), 0, 1);
-    if (k <= 0) continue;
-    dBlob(c, x, y, r * k); c.fillRect(x - r * 0.18, y, r * 0.36, Math.max(0, t - 0.3) * (60 + 150 * rr(seed + i * 1.7)));
-  }
-}
-function dBones(c, x, y, fall, t) {              // what is left when the rest has been taken off: it still has its hat
-  c.save(); c.translate(x, y); c.scale(1 + 0.7 * fall, 1 - 0.86 * fall);
-  c.strokeStyle = BONE; c.lineWidth = 7; c.lineCap = 'round';
-  const L = (a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
-  L(0, -95, 0, -190); for (let i = 0; i < 4; i++) L(-22, -175 + i * 16, 22, -175 + i * 16);
-  L(-12, -95, -16, 0); L(12, -95, 16, 0); L(-12, -95, 12, -95);
-  const tip = ease(t, 2.0, 2.2) * (1 - ease(t, 2.4, 2.6));
-  L(-24, -185, -44, -110); L(24, -185, 44 - 26 * tip, -110 - 128 * tip);
-  c.fillStyle = BONE; c.beginPath(); c.arc(0, -218, 26, 0, 7); c.fill();
-  c.fillStyle = '#111'; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 10, -222, 6, 0, 7); c.fill(); } c.fillRect(-10, -206, 20, 4);
-  c.translate(tip * 22, -246 - tip * 24); dHat(c);
+function dBones(x, y, o) {          // what comes out of them: a whole skeleton, which keeps its hat
+  o = o || {};
+  const c = dc, fall = o.fall || 0, tip = o.tip || 0;
+  const bone = (x1, y1, x2, y2, w) => { w = w || 6; dLimb([x1, y1, x2, y2], w, BONE); dEll(x1, y1, w * 0.8, w * 0.8, BONE, 2.5); dEll(x2, y2, w * 0.8, w * 0.8, BONE, 2.5); };
+  const el = [lerp(4, 16, tip), lerp(0, -20, tip)], hd = [lerp(8, -12, tip), lerp(42, -72, tip)];
+  const parts = [                   // where the middle of each piece is, and how to draw it about that middle
+    [-14, -48, () => { bone(2, -44, 0, 0); bone(0, 0, -2, 44); bone(-2, 46, -18, 47, 5); }],
+    [14, -48, () => { bone(-2, -44, 0, 0); bone(0, 0, 2, 44); bone(2, 46, 18, 47, 5); }],
+    [0, -96, () => { dRR(-19, -8, 38, 15, 7); dFill(BONE, 3.5); dEll(-9, 0, 4, 3.5, INK, 0); dEll(9, 0, 4, 3.5, INK, 0); }],
+    [-34, -140, () => { bone(8, -40, -4, 0); bone(-4, 0, -8, 42); }],
+    [34, -140, () => { bone(-8, -40, el[0], el[1]); bone(el[0], el[1], hd[0], hd[1]); }],
+    [0, -146, () => { dLimb([0, -44, 0, 44], 7, BONE);
+      for (let i = 0; i < 5; i++) for (const w of [9, 4.5]) { c.strokeStyle = w > 5 ? INK : BONE; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.ellipse(0, -36 + i * 14, 26 - i * 2.2, 9, 0, 0.25, Math.PI - 0.25); c.stroke(); }
+      dLimb([-27, -42, 27, -42], 5, BONE); }],
+    [0, -220, () => { dRR(-14, 8, 28, 20, 7); dFill(BONE, 3.5); dEll(0, -3, 26, 25, BONE, 4);
+      dEll(-10, -4, 7.5, 8.5, '#151210', 0); dEll(10, -4, 7.5, 8.5, '#151210', 0); c.beginPath(); c.moveTo(0, 6); c.lineTo(-4, 14); c.lineTo(4, 14); c.closePath(); c.fillStyle = '#151210'; c.fill();
+      c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(-11, 20); c.lineTo(11, 20); for (let i = -1; i <= 1; i++) { c.moveTo(i * 6, 16); c.lineTo(i * 6, 25); } c.stroke();
+      c.save(); c.translate(tip * 24, -27 - tip * 22); c.rotate(tip * 0.5); dHat(); c.restore(); }]
+  ];
+  c.save(); c.translate(x, y); c.rotate(o.rot || 0);
+  parts.forEach((p, i) => {
+    const k = ease(fall, i * 0.06, 0.52 + i * 0.07), sk = i === 6, tx = sk ? 8 : (rr(i * 3.3 + 1) - 0.5) * 130, ty = sk ? -46 : -9 - rr(i * 1.9) * 22;
+    c.save(); c.translate(p[0] + (tx - p[0]) * k + (o.rattle ? Math.sin(o.rattle * 40 + i * 2) * 2 : 0), p[1] + (ty - p[1]) * k * k); c.rotate((sk ? 0.3 : (rr(i * 5.1) - 0.5) * 5) * k); p[2](); c.restore();
+  });
   c.restore();
 }
+function dBone(x, y, rot, L) { const c = dc; c.save(); c.translate(x, y); c.rotate(rot); dLimb([-L, 0, L, 0], 5, BONE); for (const s of [-1, 1]) { dEll(s * L, -3, 4.2, 4.2, BONE, 2); dEll(s * L, 3, 4.2, 4.2, BONE, 2); } c.restore(); }
+function dEye(x, y, r, rot) { const c = dc; c.save(); c.translate(x, y); c.rotate(rot); c.strokeStyle = RED; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(-r - 7, 5, -r - 13, -2); c.stroke(); dEll(0, 0, r, r, '#fff', 2.5); dEll(r * 0.35, 0, r * 0.45, r * 0.45, '#5b7f9c', 0); dEll(r * 0.45, 0, r * 0.2, r * 0.2, '#111', 0); c.restore(); }
+function dGore(x, y, t, n, seed, power, wood) {      // bits flying out from one place: drops with tails, lumps, bones, the odd eye. What comes down stays down
+  if (t < 0) return;
+  const c = dc, G = 640;
+  for (let i = 0; i < n; i++) {
+    const a = rr(seed + i) * 6.283, v = (0.25 + rr(seed + i * 3.1)) * power, vx = Math.cos(a) * v, vy = Math.sin(a) * v * 0.8 - 190;
+    const fy = dGy + 2 + rr(seed + i * 4.7) * 34, tl = (-vy + Math.sqrt(vy * vy + 4 * G * Math.max(0, fy - y))) / (2 * G);          // when it comes down, and where
+    const tt = Math.min(t, tl), px = x + vx * tt, py = y + vy * tt + G * tt * tt, r = 3.5 + 8 * rr(seed + i * 7.7);
+    const kind = wood ? 4 : i % 11 === 3 ? 2 : i % 19 === 7 ? 3 : i % 4 === 1 ? 1 : 0;
+    if (kind === 4) { c.save(); c.translate(px, py); c.rotate(t < tl ? a + t * 11 : rr(seed + i) * 0.5); dRR(-r * 2.4, -r * 0.45, r * 4.8, r * 0.9, 1); dFill(i % 2 ? '#4a3523' : '#34261a', 2); c.restore(); }
+    else if (kind === 2) dBone(px, py - (t < tl ? 0 : 3), t < tl ? a + t * 9 : rr(seed + i * 2) - 0.5, 14);
+    else if (kind === 3) dEye(px, py - (t < tl ? 0 : 6), 7.5, t < tl ? t * 9 + i : -1.4);
+    else if (t >= tl) {
+      const k = Math.min(1, (t - tl) * 5); c.fillStyle = RED2; c.beginPath(); c.ellipse(px, py, r * (1.3 + 1.2 * k), r * 0.42, 0, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,120,120,0.3)'; c.beginPath(); c.ellipse(px - r * 0.4, py - r * 0.1, r * 0.7, r * 0.12, 0, 0, 7); c.fill();
+    } else {
+      const vyy = vy + 2 * G * tt, tail = Math.min(2.6, Math.hypot(vx, vyy) / 330);
+      c.save(); c.translate(px, py); c.rotate(Math.atan2(vyy, vx)); c.fillStyle = kind ? RED2 : RED;
+      c.beginPath(); c.moveTo(-r * (1.2 + tail), 0); c.lineTo(0, -r); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); c.closePath(); c.fill();
+      c.fillStyle = REDHI; c.beginPath(); c.arc(r * 0.25, -r * 0.3, r * 0.28, 0, 7); c.fill(); c.restore();
+    }
+  }
+}
+function dPool(x, w, seed) {        // what is on the floor
+  if (w < 2) return;
+  const c = dc, y = dGy + 9; c.fillStyle = RED2; c.beginPath();
+  for (let i = 0; i < 5; i++) { const ox = (rr(seed + i) - 0.5) * w * 1.1, r = w * (0.3 + 0.3 * rr(seed + i * 2.2)); c.moveTo(x + ox + r, y); c.ellipse(x + ox, y + (rr(seed + i * 3) - 0.5) * 10, r, r * 0.13 + 3, 0, 0, 7); }
+  c.moveTo(x + w, y); c.ellipse(x, y, w, w * 0.11 + 4, 0, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(255,130,130,0.32)'; c.lineWidth = 2.5; c.lineCap = 'round'; c.beginPath(); c.ellipse(x - w * 0.1, y, w * 0.6, w * 0.06 + 2, 0, 3.6, 5.3); c.stroke();
+}
+function dDrips(t, seed, n) {       // what lands on the glass, and runs down it
+  const c = dc;
+  for (let i = 0; i < n; i++) {
+    const u = rr(seed + i), x = i % 4 === 3 ? u * 1000 : u < 0.5 ? u * 2 * 250 : 750 + (u - 0.5) * 2 * 250, y = rr(seed + i * 2.3) * dHH * 0.72, r0 = 15 + 38 * rr(seed + i * 5.1), q = t - rr(seed + i * 9.9) * 0.4;
+    if (q <= 0) continue;
+    const r = r0 * Math.min(1, q * 9) * (1 + 0.25 * Math.max(0, 1 - q * 5)), run = Math.max(0, q - 0.22) * (50 + 150 * rr(seed + i * 1.7)), w = r0 * 0.28;
+    c.fillStyle = 'rgba(146,12,20,0.94)'; c.beginPath(); dDot(x, y, r);
+    for (let j = 0; j < 8; j++) { const a = j * 0.79 + rr(seed + i * 3 + j) * 0.5, d = r * (0.8 + 0.6 * rr(seed + i + j * 3.3)); dDot(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.14 + 0.24 * rr(seed + j * 7.1 + i))); }
+    c.fill();
+    if (run > 0) { c.fillRect(x - w / 2, y, w, run); c.beginPath(); dDot(x, y + run, w * 0.85); c.fill(); }
+    c.fillStyle = 'rgba(255,170,170,0.32)'; c.beginPath(); c.ellipse(x - r * 0.3, y - r * 0.35, r * 0.3, r * 0.14, -0.6, 0, 7); c.fill();
+  }
+}
+function dBurst(x, y, q, r) {       // the star that a bang makes, for a moment
+  if (q < 0 || q > 0.2) return;
+  const c = dc, k = 0.45 + q * 4.5, n = 11; c.save(); c.translate(x, y); c.rotate(0.3); c.globalAlpha = 1 - q * 3;
+  c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, d = r * k * (i % 2 ? 0.5 : 1 + 0.3 * rr(i + 3)); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } c.closePath(); dFill('#efe4c8', 5); c.restore();
+}
+function dPuff(x, y, q, n, spread, seed) {           // dust, kicked up and thinning
+  if (q < 0 || q > 0.6) return;
+  const c = dc; c.fillStyle = 'rgba(196,180,152,' + (0.55 * (1 - q / 0.6)).toFixed(3) + ')'; c.beginPath();
+  for (let i = 0; i < n; i++) { const d = (rr(seed + i) * 2 - 1) * spread * (0.3 + q * 1.7), r = (7 + 13 * rr(seed + i * 3)) * (0.5 + q * 1.6); dDot(x + d, y - rr(seed + i * 5) * 50 * q, r); }
+  c.fill();
+}
+const dCracks = (x, n, k) => { const c = dc; c.strokeStyle = INK; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath();      // the floor giving way: lines running out from a place
+  for (let i = 0; i < n; i++) { const a = rr(i + 13) * 6.283, L = (50 + 130 * rr(i * 2.7)) * k, mx = x + Math.cos(a) * L * 0.5 + (rr(i * 9) - 0.5) * 16, my = dGy + 10 + Math.sin(a) * L * 0.09; c.moveTo(x, dGy + 10); c.lineTo(mx, my); c.lineTo(x + Math.cos(a) * L, dGy + 10 + Math.sin(a) * L * 0.2); }
+  c.stroke(); };
+
 const DRAW = {
-  // prodded, they swell like a balloon, and go off like one
-  pop(c, t, HH, gy) {
-    const inf = ease(t, 0.5, 1.7), bang = 1.75, q = t - bang;
-    dStatue(c, 330, gy, { reach: ease(t, 0, 0.45) * (q < 0 ? 1 : 0.15), mouth: q < 0 ? 0.3 : 0.9, blink: q > 0 && q < 0.5 });
-    if (q < 0) { dFig(c, 650 + Math.sin(t * 40) * 3 * inf, gy, { round: 1 + 1.7 * inf, eyes: 1 + inf, red: inf > 0.3, gape: inf, armL: 0.15 + 1.2 * inf, armR: -0.15 - 1.2 * inf }); return; }
-    c.strokeStyle = RED; c.lineWidth = 34 * Math.max(0, 1 - q * 2.2); if (c.lineWidth > 0.5) { c.beginPath(); c.arc(650, gy - 140, 60 + q * 900, 0, 7); c.stroke(); }
-    dGore(c, 650, gy - 150, q, 70, 11, 640);
-    c.fillStyle = '#0c0c0e'; c.fillRect(623, gy - 12, 30, 12); c.fillRect(655, gy - 12, 30, 12);                      // the boots stay where they were
-    c.save(); c.translate(650 + 40 * Math.sin(q * 3), Math.min(gy - 14, gy - 300 - 520 * q + 340 * q * q)); c.rotate(q < 1.45 ? q * 6 : 0); dHat(c); c.restore();   // the hat comes down last
-    dDrips(c, HH, q, 5, 16);
+  // prodded with one long nail, they swell like a balloon, and go off like one
+  pop(t) {
+    const gy = dGy, c = dc, inf = ease(t, 0.5, 1.7), q = t - 1.75, prod = ease(t, 0.08, 0.38), jab = ease(t, 1.6, 1.75), R = 1 + 1.7 * inf;
+    const X = 610 + Math.sin(t * 43) * 3.5 * inf * inf, Y = gy - 30 * inf;
+    dShadow(350, 95);
+    if (q < 0) {
+      dShadow(610, 55 + 45 * inf);
+      dFig(X, Y, { round: R, eyes: 1 + 0.9 * inf, red: inf, blue: inf > 0.8, puff: inf > 0.12 ? inf : 0, armL: 0.15 + 1.4 * inf, armR: -0.15 - 1.4 * inf, legL: 0.3 * inf, legR: -0.3 * inf, hatUp: 5 * inf, look: [-0.8, 0.35], lost: t > 1.52 ? 3 : t > 1.3 ? 2 : t > 1.05 ? 1 : 0 });
+      if (t > 0.3) dSweat(X, Y - 252 - 85 * inf, t);
+      [1.05, 1.3, 1.52].forEach((at, i) => { const b = t - at; if (b > 0 && b < 0.9) dEll(X - 30 * R - 420 * b * (1 + i * 0.35), Y - 140 + (i - 1) * 40 - 150 * b + 640 * b * b, 4.5, 4.5, '#c9a24a', 2); });      // the buttons go first
+      dStatue(350, gy, { hR: [lerp(440, X - 38 * R + 5 + 14 * jab, prod), lerp(gy - 70, Y - 146, prod)], tip: true, lean: 0.15 * prod * (1 - 0.7 * inf) + 0.05 * jab, mouth: 0.3 + 0.3 * inf, wide: inf > 0.4 });
+      return;
+    }
+    dStatue(350, gy, { reach: 0.15, lean: -0.13 * (1 - ease(q, 0.15, 0.8)), mouth: 0.95, blink: q > 0.04 && q < 0.6, spots: 1 });
+    dPool(610, 160 * Math.min(1, q * 1.5), 3);
+    if (q < 0.45) { c.strokeStyle = 'rgba(179,18,26,' + (1 - q / 0.45).toFixed(3) + ')'; c.lineWidth = 30 * (1 - q / 0.45) + 1; c.beginPath(); c.arc(610, gy - 150, 50 + q * 950, 0, 7); c.stroke(); }
+    dBurst(610, gy - 150, q, 150);
+    dGore(610, gy - 150, q, 90, 11, 680);
+    for (const s of [-1, 1]) { dLimb([610 + s * 15, gy - 30, 610 + s * 15, gy - 6], 17, TROU); dEll(610 + s * 15, gy - 33, 9, 4.5, RED, 2.5); dRR(610 + s * 15 - 13 + s * 6, gy - 9, 28, 14, 6); dFill(BOOT, 3.5); }      // the boots stay where they were, with a little left in them
+    const hq = Math.min(1, q / 1.45), sw = 1 - ease(q, 1.25, 1.45);                                                              // the hat comes down last, the way a leaf does
+    c.save(); c.translate(610 + 70 * Math.sin(q * 4.2) * sw, gy - 42 - (1 - hq) * 340); c.rotate(0.45 * Math.cos(q * 4.2) * sw); dHat(); c.restore();
   },
   // its mouth grows until there is room in it for a person, and then there is a person in it
-  chomp(c, t, HH, gy) {
-    const grow = ease(t, 0.4, 1.4), bite = ease(t, 1.4, 1.65), gone = t > 1.65, back = ease(t, 2.6, 3.0), chew = gone && t < 2.6 ? 0.5 + 0.5 * Math.sin((t - 1.65) * 21) : 0;
-    if (!gone) dFig(c, 650 + 30 * grow, gy, { sx: 1 - 0.2 * grow, sy: 1 - 0.2 * grow, eyes: 1 + 0.8 * grow, gape: grow, legL: Math.sin(t * 30) * 0.7 * grow, legR: -Math.sin(t * 30) * 0.7 * grow, armL: 1.7 * grow, armR: -1.7 * grow });
-    dStatue(c, 330 + 215 * bite * (1 - back), gy, { head: 1 + 3.3 * grow * (1 - back), lean: 0.25 * bite * (1 - back), bulge: t > 2.6 && t < 3.05 ? ease(t, 2.6, 3.05) : 0,
-      mouth: !gone ? 0.3 + 0.7 * grow - 0.85 * bite : t < 2.6 ? 0.12 + 0.45 * chew : t > 3.05 && t < 3.3 ? 1 : 0.2 });
-    if (chew > 0.6) dGore(c, 590, gy - 250, ((t * 3.3) % 1) * 0.4, 9, Math.floor(t * 3.3), 320);
-    if (t > 3.05) { const q = t - 3.05; c.save(); c.translate(330, Math.min(gy - 276, gy - 250 - 300 * q + 640 * q * q)); dHat(c); c.restore(); }     // up comes the hat, and it lands on its head
+  chomp(t) {
+    const gy = dGy, S = STONE[dWho] || STONE[0], grow = ease(t, 0.4, 1.4), bite = ease(t, 1.4, 1.65), gone = t > 1.65, back = ease(t, 2.5, 2.9), burp = t - 2.95;
+    const chew = gone && t < 2.5 ? 0.5 + 0.5 * Math.sin((t - 1.65) * 21) : 0, hs = 1 + 3.3 * grow * (1 - back), ln = 0.25 * bite * (1 - back), X = 330 + 215 * bite * (1 - back), fx = 655 + 30 * grow;
+    const fig = () => dFig(fx, gy, { rot: 0.14 * grow, sx: 1 - 0.18 * grow, sy: 1 - 0.18 * grow, eyes: 1 + 0.9 * grow, gape: 0.3 + grow, look: [-0.8, -0.6 * grow], legL: Math.sin(t * 30) * 0.7 * grow, legR: -Math.sin(t * 30) * 0.7 * grow,
+      kneeL: 0.5 * grow * Math.max(0, Math.sin(t * 30)), kneeR: 0.5 * grow * Math.max(0, -Math.sin(t * 30)), armL: 0.15 + 2.3 * grow, armR: -0.15 - 2.3 * grow, hatUp: 9 * grow });
+    dShadow(X, 95 + 70 * grow * (1 - back));
+    if (!gone) { dShadow(fx, 52); fig(); if (grow > 0.05) { dSweat(fx - 10, gy - 215, t); dPuff(fx + 10, gy, (t * 2.5) % 0.6, 5, 30, Math.floor(t * 2.5)); } }
+    dStatue(X, gy, { head: hs, lean: ln, bulge: t > 2.5 && t < 2.95 ? ease(t, 2.5, 2.95) : 0, wide: !gone, inside: !gone && bite > 0 ? fig : null, drool: gone ? Math.min(1, (t - 1.65) * 1.6) : 0, spots: gone ? 0.5 : 0,
+      aR: -0.2 - 1.5 * grow * (1 - back), aL: 0.2 + 1.5 * grow * (1 - back), bR: -0.6 * grow * (1 - back), bL: 0.6 * grow * (1 - back),
+      mouth: !gone ? 0.3 + 0.95 * grow - 1.1 * bite : t < 2.5 ? 0.12 + 0.45 * chew : burp > 0 && burp < 0.25 ? 1 : 0.2, blink: t > 2.5 && t < 2.95 });
+    const d = (224 - 22 * hs) * S.h, mx = X + d * Math.sin(ln) + 25 * hs * S.w * Math.cos(ln) - 10, my = gy - d * Math.cos(ln) + 25 * hs * Math.sin(ln);       // the corner of its mouth
+    if (gone && t < 2.4) {                               // the legs are the last of them to go in
+      const k = 1 - ease(t, 1.75, 2.4);
+      for (const s of [-1, 1]) { const a = -1.3 + s * 0.28 + Math.sin(t * 27 + s * 1.3) * 0.4, ex = mx - Math.sin(a) * 84 * k, ey = my + s * 9 + Math.cos(a) * 84 * k;
+        dLimb([mx, my + s * 9, ex, ey], 17, TROU); dc.save(); dc.translate(ex, ey); dc.rotate(a); dRR(-13 + s * 6, -3, 28, 14, 6); dFill(BOOT, 3.5); dc.restore(); }
+    }
+    if (chew > 0.55) dGore(mx - 20, my + 6, ((t * 3.3) % 1) * 0.45, 10, Math.floor(t * 3.3), 360);
+    if (gone) dPool(X + 150, 90 * ease(t, 1.7, 2.5), 5);
+    if (burp > 0) {                                      // up comes the hat, and it lands on its head
+      const top = gy - 283 * S.h, y0 = gy - 200 * S.h, yy = y0 - 1500 * burp + 3300 * burp * burp, land = yy > top && burp > 0.25;
+      dPuff(330 + 50, gy - 205 * S.h, burp, 6, 26, 9);
+      dc.save(); dc.translate(330 + (land ? 0 : 12 * Math.sin(burp * 9)), land ? top : yy); dc.rotate(land ? -0.12 : burp * 7); dHat(); dc.restore();
+    }
   },
-  // folded in half, and in half again, like a letter
-  fold(c, t, HH, gy) {
-    const n = Math.min(5, Math.floor(Math.max(0, t - 0.5) / 0.42)), since = Math.max(0, t - 0.5) - n * 0.42, drop = t > 2.75 ? t - 2.75 : 0;
-    dStatue(c, 395, gy, { reach: drop ? 0.25 : 1, mouth: 0.45, up: drop ? 0 : 0.1 });
-    if (t < 0.5) { dFig(c, 560, gy, { eyes: 1.5, gape: 1, armL: 1.5, armR: -1.5 }); return; }
-    let w = 76, h = 250; for (let i = 0; i < n; i++) { if (i % 2) w /= 2; else h /= 2; }
-    const k = n < 5 ? ease(since, 0.3, 0.42) : 0, nw = n % 2 ? w * (1 - 0.5 * k) : w, nh = n % 2 ? h : h * (1 - 0.5 * k);
-    const y = drop ? Math.min(gy, gy - 120 + 900 * drop * drop) - (drop > 0.37 ? Math.abs(Math.sin((drop - 0.37) * 10)) * 70 * Math.max(0, 1 - (drop - 0.37) * 2.2) : 0) : gy - 60 - (250 - nh) * 0.24;
-    c.fillStyle = COAT; c.fillRect(560 - nw / 2, y - nh, nw, nh); c.fillStyle = SKIN; c.fillRect(560 - nw / 2, y - nh, nw, Math.min(nh, 26));
-    c.fillStyle = '#fff'; for (const s of [-1, 1]) { c.beginPath(); c.arc(560 + s * Math.min(10, nw / 4), y - nh + Math.min(12, nh / 2), Math.min(5, nw / 5), 0, 7); c.fill(); }
-    if (since < 0.28 && n > 0 && !drop) dGore(c, 560, y - nh / 2, since, 14, n * 13, 400);
-    c.fillStyle = RED; c.beginPath(); c.ellipse(560, gy + 3, 26 * n, 4 + 2 * n, 0, 0, 7); c.fill();
+  // folded in half, and in half again, like a letter, and dropped
+  fold(t) {
+    const gy = dGy, c = dc, n = Math.min(5, Math.floor(Math.max(0, t - 0.5) / 0.42)), since = Math.max(0, t - 0.5) - n * 0.42, k = n < 5 ? ease(since, 0.24, 0.42) : 0;
+    const drop = t > 2.68 ? t - 2.68 : 0, grab = ease(t, 0.12, 0.45) * (1 - ease(drop, 0, 0.2)), DIM = [[84, 250], [88, 134], [50, 128], [56, 70], [38, 64], [42, 40]], m = Math.min(5, n + 1);
+    const w0 = DIM[n][0], h0 = DIM[n][1], w1 = DIM[m][0], h1 = DIM[m][1], hf = m % 2 === 1, f = Math.cos(Math.PI * k), flapping = n >= 2 && k > 0;
+    // the part that stays put while the rest comes over it
+    const w = (flapping ? (hf ? lerp(w0, w1, k) : w1) : lerp(w0, w1, n < 2 ? k : 0)) * (1 + 0.12 * Math.max(0, 1 - since * 8) * (n > 1)), h = flapping ? (hf ? h1 : lerp(h0, h1, k)) : lerp(h0, h1, n < 2 ? k : 0);
+    const cx = 560 - (flapping && !hf ? (w0 - w1) / 2 * (1 - k) : 0);
+    let by = gy - 46 * ease(t, 0.42, 0.75);
+    if (drop) by = drop < 0.3 ? gy - 46 + 46 * (drop / 0.3) * (drop / 0.3) : gy - (drop < 0.54 ? 36 * Math.sin((drop - 0.3) / 0.24 * Math.PI) : 0);
+    dPool(560, n * 36 * (0.4 + 0.6 * Math.min(1, since * 3)), 6);
+    dShadow(430, 95); dShadow(560, 16 + w * 0.5);
+    const cy = by - h / 2, st = { hR: grab > 0.02 ? [lerp(520, cx + w / 2 - 6, grab), lerp(gy - 70, cy - 8, grab)] : null, hL: grab > 0.02 ? [lerp(470, cx - w / 2 - 34, grab), lerp(gy - 60, cy + 10, grab)] : null,
+      lean: 0.1 * grab, mouth: 0.45 + 0.4 * k, wide: k > 0.3 && k < 1 };
+    dStatue(430, gy, Object.assign({ only: -1 }, st));          // all of it but its near arm, which goes on top of what it holds
+    if (n < 2) {                    // still a person: bent double, boots up by the ears, then squeezed narrow
+      const up = n === 0 ? k : 1, sq = n === 1 ? k : 0;
+      dFig(560, by + (n === 0 ? 94 * k : 94), { sx: 1 - 0.42 * sq, eyes: 1.5 + 0.5 * up, gape: 1, look: [-0.6, 0.5], armL: t < 0.42 ? 1.6 + Math.sin(t * 30) * 0.3 : 0.12, armR: t < 0.42 ? -1.6 - Math.sin(t * 30 + 1) * 0.3 : -0.12,
+        legL: 3.0 * up, legR: -3.0 * up, legsFront: up > 0.5, hat: n === 0 && k < 0.6, red: 0.5 * up });
+      if (t < 0.9) dSweat(560, by - 250, t);
+    } else {                        // a parcel, with a face on it. Each fold is a flap coming up and over
+      const flap = back => { const sz = (hf ? h0 - h1 : w0 - w1) * Math.abs(f); if (!flapping || sz < 1 || (f < 0) !== back) return;
+        if (hf) dRR(cx - w / 2, back ? by - h : by - h - sz, w, sz, 7); else dRR(back ? cx + w / 2 - sz : cx + w / 2, by - h, sz, h, 7);
+        dFill(back ? dMix(COAT, '#000000', 0.38) : COAT, 4); };
+      flap(false);
+      dRR(cx - w / 2, by - h, w, h, 9); dFill(COAT, 4);
+      c.save(); dRR(cx - w / 2, by - h, w, h, 9); c.clip();
+      c.fillStyle = dMix(SKIN, '#dd4a32', 0.45); c.fillRect(cx - w / 2, by - h, w, Math.min(h * 0.5, 30));
+      c.beginPath(); for (let i = 1; i < n; i++) { if (i % 2) { c.moveTo(cx - w / 2 + w * i / n, by - h); c.lineTo(cx - w / 2 + w * i / n, by); } else { c.moveTo(cx - w / 2, by - h * i / n); c.lineTo(cx + w / 2, by - h * i / n); } }
+      c.strokeStyle = RED; c.lineWidth = 5; c.stroke(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.restore();
+      c.save(); c.translate(cx + w / 2 - 8, by - h); c.rotate(-0.5 + Math.sin(t * 22) * 0.12); dRR(-8, -22, 22, 14, 6); dFill(BOOT, 3.5); c.restore();                 // one boot left sticking out, and one hand
+      dEll(cx - w / 2 - 5, by - h * 0.4 + Math.sin(t * 25) * 3, 8, 8, SKIN, 3);
+      flap(true);
+      for (const s of [-1, 1]) { const ex = cx + s * Math.min(9, w / 4.5), ey = by - h + Math.min(14, h * 0.26); dEll(ex, ey, 6.5, 7.5, '#fff', 2.5); dEll(ex + Math.sin(t * 9) * 2.5, ey + Math.cos(t * 7) * 2.5, 2.4, 2.4, '#111', 0); }      // and its eyes always find their way to the outside
+    }
+    dStatue(430, gy, Object.assign({ only: 1 }, st));
+    if (since < 0.3 && n > 0 && !drop) { dGore(560, cy, since, 16, n * 13, 420); dPuff(560, cy + 20, since, 5, 40, n); }
+    if (drop > 0.3 && drop < 0.6) dGore(560, gy - 10, drop - 0.3, 10, 99, 300);
+    const hq = t - 0.92;            // the hat goes up at the first fold, and comes down on the parcel at the last
+    if (hq > 0 && hq < 0.6) { c.save(); c.translate(560 + 60 * hq, by - 250 - 1100 * hq); c.rotate(hq * 9); dHat(); c.restore(); }
+    if (t > 3.0) { const q = Math.min(1, (t - 3.0) / 0.3); c.save(); c.translate(560 + 20 * (1 - q), lerp(-60, gy - 42, q * q)); c.rotate(0.5 * (1 - q)); dHat(); c.restore(); }
   },
   // the skeleton comes out through the mouth, all in one piece; the rest is left standing a moment, and then is not
-  yank(c, t, HH, gy) {
-    const pull = ease(t, 0.6, 1.0), out = t > 1.0, sag = ease(t, 1.3, 1.8), fall = ease(t, 2.7, 3.05);
-    dStatue(c, 340, gy, { reach: 1, mouth: 0.5 });
-    if (!out) { dFig(c, 600, gy, { eyes: 1.4 + pull, gape: 1, hx: 1 + 0.6 * pull, armL: 1.2, armR: -1.2 }); return; }
-    c.fillStyle = RED; c.beginPath(); c.ellipse(600, gy + 3, 160 * sag, 17 * sag, 0, 0, 7); c.fill();
-    c.fillStyle = SKIN; c.beginPath(); c.ellipse(600, gy - (125 * (1 - sag) + 12), 40 + 55 * sag, 125 * (1 - sag) + 12, 0, 0, 7); c.fill();
-    c.fillStyle = COAT; c.beginPath(); c.ellipse(600, gy - (95 * (1 - sag) + 9), 38 + 58 * sag, 95 * (1 - sag) + 9, 0, 0, 7); c.fill();
-    if (t - 1.0 < 0.3) dGore(c, 560, gy - 215, t - 1.0, 16, 41, 380);
-    dBones(c, 470, gy, fall, t);
+  yank(t) {
+    const gy = dGy, c = dc, reach = ease(t, 0.1, 0.5), pull = ease(t, 0.6, 1.0), slide = ease(t, 0.97, 1.12), swing = ease(t, 1.1, 1.32), sag = ease(t, 1.3, 1.8);
+    const tip = ease(t, 2.0, 2.2) * (1 - ease(t, 2.4, 2.6)), fall = ease(t, 2.7, 3.12), sx = 420 - 90 * ease(t, 1.0, 1.4);
+    dShadow(sx, 95);
+    if (t < 0.97) {
+      const fx = 620 - 16 * pull;
+      dShadow(620, 52);
+      dFig(fx, gy, { rot: -0.1 * pull, eyes: 1.4 + 1.0 * pull, gape: 0.5 + 1.1 * reach, hx: 1 + 0.3 * pull, hy: 1 - 0.08 * pull, look: [-0.9, 0.3], armL: 0.15 + 1.5 * reach + Math.sin(t * 28) * 0.3 * reach, armR: -0.15 - 1.5 * reach + Math.sin(t * 28) * 0.3 * reach, hatUp: 6 * pull });
+      dSweat(fx + 8, gy - 225, t);
+      dStatue(sx, gy, { hR: [lerp(500, fx - 12 - 10 * pull, reach) - 26 * pull, lerp(gy - 80, gy - 203, reach)], lean: 0.2 * reach - 0.14 * pull, mouth: 0.5 + 0.4 * pull, wide: true });      // its arm down their throat
+      return;
+    }
+    dPool(620, 175 * sag, 8);
+    dFig(620, gy, { hollow: true, hat: false, gape: 1.8, sy: 1 - 0.87 * sag, sx: 1 + 0.95 * sag, rot: Math.sin(t * 17) * 0.06 * (1 - sag), armL: 0.1 + 0.5 * sag, armR: -0.1 - 0.5 * sag });      // an empty suit of skin, which stands a moment
+    if (t < 1.4) { dBurst(592, gy - 206, t - 0.98, 90); dGore(590, gy - 206, t - 0.98, 22, 41, 400); }
+    const bx = lerp(lerp(806, 640, slide), 500, swing), byy = lerp(gy - 158, gy, swing), held = 1 - ease(t, 1.7, 1.95);
+    dStatue(sx, gy, { hR: held > 0.02 ? [lerp(470, bx - 16 - 214 * (1 - swing), held > 0.5 ? 1 : held * 2), lerp(gy - 80, byy - 252 + 205 * (1 - swing), held > 0.5 ? 1 : held * 2)] : null, reach: 0.1, lean: -0.08 * slide, mouth: 0.55 + 0.3 * tip, blink: tip > 0.5 });
+    if (swing < 1) { c.save(); c.beginPath(); c.rect(-60, -60, 652 + 400 * swing, dHH + 120); c.clip(); }
+    else dShadow(500, 48 + 40 * fall);
+    dBones(bx, byy, { rot: -1.35 * (1 - swing), tip, fall, rattle: t > 1.32 && t < 1.7 ? t : 0 });
+    if (swing < 1) c.restore();
+    if (fall > 0.2) dPuff(500, gy, (fall - 0.2) * 0.5, 7, 60, 4);
   },
-  // spun like a top, until the arms and legs let go one at a time
-  spin(c, t, HH, gy) {
-    const sp = ease(t, 0.3, 2.4), ang = sp * sp * 60, sink = ease(t, 2.5, 3.0), when = [1.2, 1.5, 1.8, 2.1];
-    dStatue(c, 390, gy, { reach: 0.9, up: 0.22, mouth: 0.6 });
-    if (sink < 1) { c.save(); c.beginPath(); c.rect(0, 0, 1000, gy); c.clip();
-      dFig(c, 610, gy + 190 * sink, { sx: 0.22 + 0.78 * Math.abs(Math.cos(ang)), eyes: 1.6, gape: 1, armL: t > when[0] ? null : 1.5, armR: t > when[1] ? null : -1.5, legL: t > when[2] ? null : 0.3, legR: t > when[3] ? null : -0.3 }); c.restore(); }
-    when.forEach((at, i) => { if (t <= at) return; const q = t - at, dir = i % 2 ? 1 : -1;
-      c.save(); c.translate(610 + dir * 720 * q, gy - 180 - 220 * q + 520 * q * q); c.rotate(q * 14); c.fillStyle = i < 2 ? COAT : '#24262c'; c.fillRect(-8, -40, 16, 80); c.restore();
-      if (q < 0.35) dGore(c, 610, gy - 150, q, 10, i * 31, 440); });
-    if (sink > 0) dGore(c, 610, gy, (t - 2.5) * 0.8, 26, 77, 400);
-    if (t > 3.0) { c.save(); c.translate(610, gy - 7); c.scale(Math.cos((t - 3) * 16 * Math.max(0, 1 - (t - 3) * 1.8)), 1); dHat(c); c.restore(); }      // only the hat is left, still turning
+  // spun like a top, until the arms and legs let go one at a time, and then drilled into the floor
+  spin(t) {
+    const gy = dGy, c = dc, sp = ease(t, 0.3, 2.4), ang = sp * sp * 60, sink = ease(t, 2.5, 3.0), when = [1.2, 1.5, 1.8, 2.1], flick = ease(t, 0.1, 0.28), away = ease(t, 0.3, 0.7);
+    dShadow(390, 95);
+    dPool(610, 200 * ease(t, 1.2, 2.7), 4);
+    if (sink > 0) { dCracks(610, 9, sink); dEll(610, gy + 10, 50 * sink, 10 * sink, '#050404', 0); }
+    dStatue(390, gy, { hR: [lerp(lerp(470, 575, flick), 505, away), lerp(lerp(gy - 90, gy - 150, flick), gy - 238, away)], lean: 0.12 * flick * (1 - away) - 0.07 * ease(t, 1.2, 2.0), mouth: 0.6 + 0.3 * sink, wide: sp > 0.3, blink: when.some(w => t > w + 0.05 && t < w + 0.22), spots: clamp((t - 1.2) / 1.2, 0, 1) });
+    if (sink < 1) {
+      const co = Math.cos(ang), fl = sp * 1.35;
+      dShadow(610, 50 * (1 - sink));
+      c.save(); c.beginPath(); c.rect(-60, -60, 1120, gy + 70); c.clip();                    // what has gone into the floor cannot be seen
+      dFig(610, gy + 215 * sink, { sx: 0.2 + 0.8 * Math.abs(co), back: co < 0, eyes: 1.7, gape: 1, look: [co * 0.8, 0], red: 0.7 * sp, armL: t > when[0] ? null : 0.15 + fl, armR: t > when[1] ? null : -0.15 - fl, legL: t > when[2] ? null : 0.55 * sp, legR: t > when[3] ? null : -0.55 * sp, hatUp: 7 * sp });
+      c.restore();
+      c.strokeStyle = 'rgba(255,255,255,' + (0.3 * sp).toFixed(3) + ')'; c.lineWidth = 3.5; c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) { const a0 = ang * 0.83 + i * 1.9, y = gy - 30 - i * 42 + 215 * sink; if (y < gy) { c.beginPath(); c.ellipse(610, y, 72 + 14 * Math.sin(i * 2.2), 13, 0, a0, a0 + 1.2); c.stroke(); } }
+    }
+    for (let j = 0; j < 46; j++) {                     // what is thrown off as it goes round
+      const te = 1.2 + j * 0.03, q = t - te; if (q <= 0 || q > 0.55 || te > 2.55) continue;
+      const a = j * 2.4, v = 380 + 260 * rr(j), px = 610 + Math.cos(a) * v * q, py = gy - 150 + 60 * rr(j * 3) + Math.sin(a) * v * q * 0.3 + 500 * q * q, r = 4 + 6 * rr(j * 7);
+      c.fillStyle = j % 3 ? RED : RED2; c.beginPath(); c.ellipse(px, py, r * (1 + 2.5 * q), r, Math.atan2(Math.sin(a) * 0.3 * v + 1000 * q, Math.cos(a) * v), 0, 7); c.fill();
+    }
+    when.forEach((at, i) => { const q = t - at; if (q <= 0) return; const dir = i % 2 ? 1 : -1;       // an arm, an arm, a leg, a leg
+      c.save(); c.translate(610 + dir * 700 * q, gy - 180 - 240 * q + 540 * q * q); c.rotate(q * 15 * dir);
+      dLimb([-4, -38, 6, 0, -4, 38], i < 2 ? 15 : 17, i < 2 ? COAT : TROU); if (i < 2) dEll(-4, 38, 9, 9, SKIN, 3); else { dRR(-18, 34, 28, 14, 6); dFill(BOOT, 3.5); } dEll(-4, -40, 7, 5, RED, 2); c.restore();
+      if (q < 0.4) dGore(610, gy - 150, q, 12, i * 31 + 2, 460); });
+    if (sink > 0) { dGore(610, gy + 4, (t - 2.5) * 0.85, 30, 77, 430); dGore(610, gy + 4, (t - 2.5) * 0.9, 14, 55, 380, true); }
+    if (t > 2.95) { const q = t - 2.95; c.save(); c.translate(610, Math.min(gy + 6, gy - 60 + 900 * q * q)); c.scale(Math.cos(q * 17 * Math.max(0, 1 - q * 1.9)), 1); dHat(); c.restore(); }      // only the hat is left, still turning
   },
-  // pounded flat, peeled off the floor, and rolled up to take home
-  flat(c, t, HH, gy) {
-    const hits = [0.5, 0.9, 1.3, 1.7], n = hits.filter(x => t >= x).length, last = n ? t - hits[n - 1] : 9, sy = [1, 0.62, 0.36, 0.18, 0.05][n], peel = ease(t, 2.1, 2.8), roll = ease(t, 2.8, 3.3);
-    const up = n < 4 && t > 0.1 ? 0.5 + 0.5 * Math.cos((t - 0.5) / 0.4 * 6.283) : 0;
-    c.fillStyle = RED; c.beginPath(); c.ellipse(610, gy + 3, peel > 0 ? 330 : 50 + 70 * n + Math.min(60, last * 300), 8 + 3.5 * n, 0, 0, 7); if (n) c.fill();
-    dStatue(c, 470, gy, { up: t < 2.0 ? 0.5 * up + 0.08 : 0, reach: t > 2.0 ? 0.8 : 0, mouth: 0.5, lean: t < 2 ? 0.14 * (1 - up) : 0 });
-    if (peel <= 0) { dFig(c, 610, gy, { sy, sx: 1 + (1 - sy) * 1.7, eyes: 1.5, gape: 1 }); if (last < 0.25 && n) dGore(c, 610, gy - 20, last, 12, n * 17, 380); return; }
-    const w = 200 * (1 - 0.82 * roll);
-    c.save(); c.translate(610 - 70 * peel, gy - 160 * peel); c.rotate(-1.25 * peel);
-    c.fillStyle = COAT; c.fillRect(-w / 2, -15, w, 30); c.fillStyle = SKIN; c.beginPath(); c.arc(w / 2 - 15, 0, 14, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(w / 2 - 20, -4, 3.6, 0, 7); c.arc(w / 2 - 10, -4, 3.6, 0, 7); c.fill(); c.restore();
+  // pounded flat, peeled off the floor like a sticker, and rolled up to take home
+  flat(t) {
+    const gy = dGy, c = dc, hits = [0.5, 0.9, 1.3, 1.7], n = hits.filter(x => t >= x).length, last = n ? t - hits[n - 1] : 9, sy0 = [1, 0.62, 0.36, 0.18, 0.06][n];
+    const sy = sy0 * (1 - 0.3 * Math.max(0, 1 - last * 9)), peel = ease(t, 2.1, 2.75), roll = ease(t, 2.8, 3.25);
+    let up = 0; hits.forEach(hh => { up = Math.max(up, ease(t, hh - 0.3, hh - 0.1) * (1 - ease(t, hh - 0.07, hh))); });       // fists up, and down
+    const g = ease(t, 0.05, 0.22), top = gy - 250 * sy - 30 * sy;
+    dPool(610, n ? 60 + 62 * n + Math.min(50, last * 260) : 0, 2);
+    if (n) dCracks(610, 3 + n * 2, 0.5 + n * 0.25);
+    dShadow(480, 95);
+    if (peel <= 0) {
+      dShadow(610, 55 + 90 * (1 - sy0));
+      dFig(610, gy, { sy, sx: 1 + (1 - sy) * 1.35, eyes: 1.5 + 0.25 * n, gape: 1, look: [-0.2, -0.9], dazed: n >= 3, armL: 0.15 + 0.3 * n, armR: -0.15 - 0.3 * n, red: 0.2 * n });
+      if (n < 2) dSweat(610, gy - 250 * sy, t);
+      dStatue(480, gy, { hR: [lerp(540, lerp(618, 575, up), g), lerp(gy - 80, lerp(top, gy - 345, up), g)], hL: [lerp(470, lerp(596, 545, up), g), lerp(gy - 80, lerp(top + 4, gy - 335, up), g)], lean: g * (0.08 + 0.04 * n) * (1 - 0.8 * up), mouth: 0.5 + 0.4 * up, wide: up > 0.3 });
+      if (last < 0.6 && n) { dPuff(610 - 90 - 30 * n, gy + 4, last, 6, 40, n); dPuff(610 + 90 + 30 * n, gy + 4, last, 6, 40, n + 9); }
+      if (last < 0.4 && n) dGore(610, gy - 14, last, 14, n * 17, 420);
+      return;
+    }
+    // peeled up by the head, hanging like washing, and rolled from the feet
+    const ln = lerp(0.24, -0.03, ease(peel, 0, 0.6)), px = lerp(512, 604, peel) - 60 * roll, py = lerp(gy - 8, gy - 266, peel) + 44 * roll, phi = -1.5708 * (1 - peel) + Math.sin(t * 9) * 0.07 * peel * (1 - roll), len = 262 * (1 - 0.86 * roll);
+    if (peel < 1) { c.strokeStyle = RED2; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const u = 0.25 + i * 0.13, ax = px - Math.sin(phi) * 262 * u, ay = py + Math.cos(phi) * 262 * u; if (ay < gy - 6) { c.lineWidth = 6 * (1 - peel); c.beginPath(); c.moveTo(ax, ay); c.lineTo(560 + i * 34, gy + 8); c.stroke(); } } }      // what does not want to let go
+    dStatue(480, gy, { aL: 0.2, lean: ln, mouth: 0.55, only: -1 });
+    c.save(); c.translate(px, py); c.rotate(phi);
+    c.save(); c.beginPath(); c.rect(-120, -70, 240, 70 + len); c.clip();
+    dFig(0, 262, { sx: lerp(0.3, 1.25, peel), eyes: 1.9, dazed: true, gape: 0.7, armL: 0.5, armR: -0.5, hatTilt: 0.2, red: 0.5 });
+    c.restore();
+    if (roll > 0) { dEll(0, len, 30 + 34 * roll, 12 + 16 * roll, COAT, 4); c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); for (let a = 0; a < 9 * roll; a += 0.3) { const r = 2 + a * 2; c.lineTo(34 * roll + 10 + Math.cos(a) * r - 20, len + Math.sin(a) * r * 0.6); } c.stroke(); }
+    c.restore();
+    dStatue(480, gy, { hR: [px - 8, py + 4], lean: ln, only: 1 });
+    if (peel < 1 || roll < 0.5) dGore(px + 40, py + 120, ((t * 2.2) % 1) * 0.5, 5, Math.floor(t * 2.2) + 30, 120);
   }
 };
+const SHAKE = { pop: [[1.75, 26]], chomp: [[1.63, 18], [1.95, 6], [2.25, 6], [2.95, 5]], fold: [[0.92, 8], [1.34, 8], [1.76, 9], [2.18, 9], [2.6, 10], [2.98, 6]], yank: [[0.98, 14], [3.05, 7]],
+  spin: [[1.2, 6], [1.5, 6], [1.8, 6], [2.1, 6], [2.5, 12]], flat: [[0.5, 18], [0.9, 21], [1.3, 24], [1.7, 27]] };      // when the picture jolts, and how hard
+const DRIPS = { pop: [1.75, 5, 12], spin: [1.5, 9, 8], flat: [1.3, 3, 7], chomp: [1.95, 7, 5] };                        // when it starts landing on the glass, and how much
+function dFrame(c, name, t, W, H, who) {             // one frame of one of them, on any canvas
+  const u = W / 1000; let jx = 0, jy = 0;
+  dc = c; dHH = H / u; dGy = Math.min(dHH * 0.84, dHH - 40, 520 + (dHH - 600) * 0.5); dWho = who >= 0 && who < STONE.length ? who : 0;
+  (SHAKE[name] || []).forEach((s, i) => { const q = t - s[0]; if (q >= 0 && q < 0.6) { const k = s[1] * Math.exp(-q * 9); jx += Math.sin(q * 71 + i * 2.1) * k; jy += Math.cos(q * 83 + i) * k; } });
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#060505'; c.fillRect(0, 0, W, H);
+  c.setTransform(u, 0, 0, u, jx * u, jy * u);
+  dStage();
+  DRAW[name](t);
+  c.setTransform(u, 0, 0, u, 0, 0);
+  const vg = c.createRadialGradient(520, dGy - 140, 300, 520, dGy - 140, 800); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.9)'); c.fillStyle = vg; c.fillRect(0, 0, 1000, dHH);
+  const dr = DRIPS[name]; if (dr && t > dr[0]) dDrips(t - dr[0], dr[1], dr[2]);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(0,0,0,' + ease(t, 3.38, 3.6) + ')'; c.fillRect(0, 0, W, H);
+}
 // the noises: made here, and sent straight to the speakers, because the game's own sound has just been hushed
 const dTone = (at, f0, f1, dur, peak, type) => { const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); };
@@ -3261,26 +3582,22 @@ function deathSound(name) {
   const scream = at => setTimeout(playScream, at * 1000);
   deathVia = name === 'yank' && deathBuf ? 'wav' : 'scream';
   if (name === 'pop') { scream(0.5); dTone(0.5, 300, 1500, 1.2, 0.2); dNoise(1.75, 0.5, 0.8, 2500); dTone(1.75, 120, 40, 0.5, 0.6); [1.9, 2.1, 2.3, 2.6].forEach(dSplat); }
-  if (name === 'chomp') { scream(0.4); [1.65, 1.95, 2.25].forEach(a => { dNoise(a, 0.12, 0.6, 3000, 'highpass'); dTone(a, 200, 70, 0.14, 0.45); }); dTone(2.6, 180, 90, 0.35, 0.35); dTone(3.05, 110, 70, 0.45, 0.4, 'sawtooth'); }
-  if (name === 'fold') { scream(0.3); [0.92, 1.34, 1.76, 2.18, 2.6].forEach((a, i) => { dNoise(a, 0.09, 0.6, 4000, 'highpass'); dTone(a, 500 + i * 120, 200, 0.1, 0.25, 'square'); dSplat(a + 0.03); }); [3.12, 3.38].forEach(a => dTone(a, 500, 250, 0.1, 0.25)); }
+  if (name === 'chomp') { scream(0.4); [1.65, 1.95, 2.25].forEach(a => { dNoise(a, 0.12, 0.6, 3000, 'highpass'); dTone(a, 200, 70, 0.14, 0.45); }); dTone(2.5, 180, 90, 0.35, 0.35); dTone(2.95, 110, 70, 0.45, 0.4, 'sawtooth'); }
+  if (name === 'fold') { scream(0.3); [0.92, 1.34, 1.76, 2.18, 2.6].forEach((a, i) => { dNoise(a, 0.09, 0.6, 4000, 'highpass'); dTone(a, 500 + i * 120, 200, 0.1, 0.25, 'square'); dSplat(a + 0.03); }); [2.98, 3.22].forEach(a => dTone(a, 500, 250, 0.1, 0.25)); }
   if (name === 'yank') { dTone(0.6, 200, 900, 0.4, 0.25);
     if (deathBuf) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = deathBuf; g.gain.value = 0.9; s.connect(g); g.connect(out); s.start(ctx.currentTime + 0.95); } else scream(0.9);     // the owner's sound, for this one
     dNoise(1.0, 0.25, 0.4, 5000, 'highpass'); dSplat(1.5); dTone(2.0, 700, 900, 0.12, 0.18); [2.75, 2.83, 2.91, 2.99].forEach((a, i) => dTone(a, 900 - i * 150, 400, 0.06, 0.22, 'square')); }
   if (name === 'spin') { scream(0.4); dTone(0.3, 120, 900, 2.1, 0.2, 'sawtooth'); [1.2, 1.5, 1.8, 2.1].forEach(a => { dNoise(a, 0.15, 0.5, 2500); dSplat(a + 0.25); }); dNoise(2.5, 0.5, 0.6, 700); }
   if (name === 'flat') { scream(0.45); [0.5, 0.9, 1.3, 1.7].forEach(a => { dTone(a, 110, 35, 0.3, 0.8); dSplat(a); }); dNoise(2.1, 0.7, 0.25, 1800, 'bandpass'); dTone(2.9, 400, 800, 0.3, 0.18); }
 }
-function playDeath(k, done) {
-  const cv = $('death'), c = cv.getContext('2d'), name = DEATHS[k] || DEATHS[0], t0 = performance.now();
+function playDeath(k, done, who) {        // who: which of the five statues did it, so that the one in the picture is the one that caught you
+  const cv = $('death'), c = cv.getContext('2d'), name = DEATHS[k] || DEATHS[0], t0 = performance.now(), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.hidden = false;
   deathSound(name);
   const frame = now => {
-    const t = DBG.deathT !== undefined ? DBG.deathT : (now - t0) / 1000, W = innerWidth, H = innerHeight, u = W / 1000, HH = H / u, gy = Math.min(HH * 0.84, HH - 40);
+    const t = DBG.deathT !== undefined ? DBG.deathT : (now - t0) / 1000, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#060605'; c.fillRect(0, 0, W, H);
-    c.setTransform(u, 0, 0, u, 0, 0);
-    c.fillStyle = '#1a150f'; c.beginPath(); c.ellipse(500, gy + 8, 440, 48, 0, 0, 7); c.fill();          // a pool of light on the floor
-    DRAW[name](c, t, HH, gy);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(0,0,0,' + ease(t, 3.25, 3.6) + ')'; c.fillRect(0, 0, W, H);
+    dFrame(c, name, t, W, H, who);
     if ((now - t0) / 1000 < 3.6) requestAnimationFrame(frame); else { cv.hidden = true; done(); }
   };
   requestAnimationFrame(frame);
@@ -3902,7 +4219,7 @@ function mpOver(d) {               // the round has ended on the survivor's mach
   $('stats').textContent = d.won ? 'The statues lose this round.' : d.cause === 'left' ? '' : 'The statues win this round.';
   $('endNote').textContent = 'The next round starts in a moment.';
   $('replay').hidden = true;
-  if (d.death !== undefined && !d.won && d.cause !== 'left') playDeath(d.death, () => { if (mode === 'game') show('end'); });      // everybody watches it
+  if (d.death !== undefined && !d.won && d.cause !== 'left') playDeath(d.death, () => { if (mode === 'game') show('end'); }, d.dby);      // everybody watches it, with the same statue in it
   else show('end');
 }
 
@@ -3980,7 +4297,7 @@ window.__ql = () => ({
 });
 window.__ql.world = () => ({ seed, map: M.map(r => r.join('')), rooms: ROOMS, start: START, front: FRONT, gate: GATE, shed: SHED, statues: STATUES, picks: PICKS, uses: USES, marks: MARKS, lamp: LAMP, solids: SOLIDS.length, verts: levelN });
 window.__ql.set = o => Object.assign(DBG, o);
-window.__ql.death = k => playDeath(k, () => {});
+window.__ql.death = (k, who) => playDeath(k, () => {}, who);
 window.__ql.music = () => ({ on: musicOn, parts: musicBufs && musicBufs.map(m => ({ secs: +m.buf.duration.toFixed(2), from: +m.cut.from.toFixed(3), len: +m.cut.len.toFixed(2) })), deathWav: deathBuf && +deathBuf.duration.toFixed(2), deathVia, level: musicGain && musicGain.gain.value });
 window.__ql.mp = () => G && G.mp && { kind: G.mp.kind, used: !!G.mp.used, hidden: G.mp.role === 'statue' && !!G.angels[G.mp.me].hidden, marks: (G.marks || []).map(k => k.label), goal: $('goal').textContent, say: $('say').textContent,
   role: G.mp.role, me: G.mp.me, sv: G.mp.sv, held: !!G.held, SV: { x: SV.x, z: SV.z, yaw: SV.yaw, beam: SV.beam, cycle: SV.cycle || 0 }, body: svBody ? Object.keys(svBody).length : 0, title: $('endTitle').textContent };

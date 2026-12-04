@@ -118,6 +118,15 @@ kbd{font:inherit; color:var(--tungsten)}
 .batt u{display:block; height:100%; width:50%; background:var(--tungsten)}
 .batt[hidden]{display:none}
 .grab{position:absolute; inset:0; pointer-events:none; overflow:hidden}
+/* a statue player who is being looked at: the picture drains to grey and stone closes in from the edges */
+#view{transition:filter .4s ease}
+#game.seen #view{filter:grayscale(1) contrast(1.08) brightness(.88)}
+#stone{position:absolute; inset:0; pointer-events:none; opacity:0; transform:scale(1.4); transition:opacity .4s ease, transform .7s cubic-bezier(.2,.7,.2,1);
+  background:radial-gradient(ellipse at 22% 30%, rgba(150,152,136,.16), rgba(150,152,136,0) 22%), radial-gradient(ellipse at 80% 72%, rgba(40,42,34,.2), rgba(40,42,34,0) 26%),
+    radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 34%, rgba(112,114,100,.4) 57%, rgba(86,88,76,.88) 80%, rgba(58,60,51,.98) 100%)}
+#stone svg{position:absolute; inset:0; width:100%; height:100%}
+#game.seen #stone{opacity:1; transform:scale(1)}
+.tb button.hot{background:#8f1218; color:#fff; box-shadow:0 0 0 2px #e6585e}
 .grab i{position:absolute; bottom:-66vh; width:15vmin; height:72vh; border-radius:7vmin 7vmin 2vmin 2vmin; opacity:0; transform-origin:50% 100%;
   background:linear-gradient(90deg,#4d4f45,#a3a593 45%,#66685b); box-shadow:inset 0 0 0 2px #2a2b25}
 .grab i::before{content:""; position:absolute; top:-9vmin; left:-2vmin; width:19vmin; height:13vmin; border-radius:5vmin; background:inherit; box-shadow:inherit}
@@ -145,6 +154,7 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
 .lookRow{display:flex; align-items:center; gap:.4em; margin-top:.35em; font-size:.82em}
 .lookRow b{font-family:var(--display); font-weight:400; letter-spacing:.06em; color:var(--moss); width:4.2em}
 .lookRow span{flex:1; text-align:center; color:var(--tungsten)}
+.lookRow button:disabled{opacity:.3; cursor:default}
 .lookRow button{font:inherit; color:var(--stone); background:transparent; border:0; box-shadow:inset 0 0 0 1px var(--moss); width:1.9em; height:1.9em; cursor:pointer; border-radius:2px}
 .kinds{display:grid; grid-template-columns:1fr 1fr; gap:.6em; margin:1em 0}
 .kinds button{font:inherit; text-align:left; color:var(--stone); background:transparent; border:0; box-shadow:inset 0 0 0 1px var(--moss); padding:.6em .8em; cursor:pointer; border-radius:2px}
@@ -212,6 +222,8 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
       <h2 id="lobbyTitle">Game</h2>
       <p id="lobbyHelp"></p>
       <ol class="roster" id="roster"></ol>
+      <div class="lookRow" id="botsRow"><b style="width:auto;flex:1">Computer statues</b><button id="botsLess" aria-label="Fewer computer statues">‹</button><span id="botsN" style="flex:0 0 1.8em">4</span><button id="botsMore" aria-label="More computer statues">›</button></div>
+      <p class="fine" id="botsNote"></p>
       <p class="msg" id="lobbyMsg" aria-live="polite"></p>
       <div class="row">
         <button class="btn" id="lobbyStart" disabled>Start</button>
@@ -260,6 +272,9 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
   <section class="screen" id="game" hidden>
     <canvas id="view"></canvas>
     <div class="shade"></div>
+    <div id="stone"><svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g id="cracks"><path vector-effect="non-scaling-stroke" d="M0,90 60,120 110,105 170,160 200,150 250,205M110,105 130,60 165,40M330,0 345,50 320,95 350,140M345,50 385,70M1000,70 930,100 880,85 820,150 760,170M880,85 860,40M1000,330 940,320 900,355 850,345M1000,540 935,500 890,520 830,455 790,460 740,410M890,520 870,570M610,600 600,550 640,510 625,470M0,500 70,480 120,500 180,440 230,445M120,500 140,560M0,280 55,290 95,265 140,280M520,0 510,36 540,62"/></g>
+      <use href="#cracks" stroke="#d6d8c6" stroke-opacity=".3" stroke-width="2" transform="translate(2,2)"/><use href="#cracks" stroke="#14140d" stroke-width="2.5"/></g></svg></div>
     <div class="clock" id="secs">5:00</div>
     <div class="goal"><b id="goalHead">To do</b><span id="goal"></span></div>
     <div class="batt" id="batt"><i><u id="battBar"></u></i><span id="battPct">50%</span></div>
@@ -1390,6 +1405,7 @@ uniform vec3 uCam; uniform vec3 uFwd;
 uniform float uTime; uniform float uTorch; uniform float uJaw; uniform float uGrin;
 uniform vec3 uTorchAt; uniform float uSight; uniform sampler2D uVis;   // multiplayer: where the torch is, a statue player's own sight, which cells the torch reaches
 uniform vec4 uLamp; uniform vec4 uLampBox;                   // the lamp: where it hangs and how bright it is now; the room it lights
+uniform float uHot;        // a statue player's view: the survivor glows red when a grab would land
 uniform vec4 uVar; uniform vec3 uTint; uniform vec2 uBands;   // per statue: face and wear, stone colour, where its clothes cast shadow
 varying vec3 vPos; varying vec3 vNor; varying vec3 vLoc; varying vec3 vLp; varying vec3 vTx; varying float vMat; varying vec2 vUv;
 
@@ -1870,6 +1886,7 @@ void main(){
   col += base * lamp * (0.3 + 0.7 * max(dot(n, toLamp / max(dl, 0.001)), 0.0)) * 3.0 * vec3(1.0, 0.70, 0.38);
   col += vec3(1.0, 0.72, 0.35) * uLamp.w * 1.6 * step(18.5, mi) * step(mi, 19.5);          // the lamp glass itself
   col *= exp(-d * 0.035);
+  if (uHot > 0.0) col = mix(col, vec3(1.7, 0.05, 0.03) * (0.5 + 0.5 * max(dot(n, toCam / max(d, 0.001)), 0.0)), uHot);
   col = col / (1.0 + col);
   col = pow(col, vec3(0.4545));
   col += (hash(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * 0.014 * smoothstep(0.0, 0.05, col.g);
@@ -1906,7 +1923,7 @@ function initGL() {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
-    ['uVP', 'uOff', 'uRot', 'uTall', 'uWide', 'uJaw', 'uGrin', 'uMouth', 'uLamp', 'uLampBox', 'uTorchAt', 'uSight', 'uVis', 'uVar', 'uTint', 'uBands', 'uCam', 'uFwd', 'uTime', 'uTorch'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+    ['uVP', 'uOff', 'uRot', 'uTall', 'uWide', 'uJaw', 'uGrin', 'uMouth', 'uLamp', 'uLampBox', 'uTorchAt', 'uSight', 'uVis', 'uVar', 'uTint', 'uBands', 'uHot', 'uCam', 'uFwd', 'uTime', 'uTorch'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
     const mk = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
     levelBuf = mk(lv); levelN = lv.length / 9;
     for (let k = 0; k < 4; k++) {
@@ -1994,7 +2011,7 @@ function render(e, torch) {
   bindBuf(props.gate.buf); gl.uniform3f(U.uOff, GATE.hx, 0, GATE.hz); gl.uniform2f(U.uRot, Math.sin(ga), Math.cos(ga));
   gl.drawArrays(gl.TRIANGLES, 0, props.gate.n);
   G.angels.forEach((a, i) => {
-    if (view ? i === G.mp.me : a.hidden) return;         // you do not see your own stone, nor a sleeper that has not shown itself
+    if (a.gone || (view ? i === G.mp.me : a.hidden)) return;         // you do not see your own stone, nor a sleeper that has not shown itself, nor one that is not in the round
     const L = LOOKS[i], k = i % 4;
     bindBuf(statueBufs[k][a.pose]);
     gl.uniform3f(U.uOff, a.x, 0, a.z); gl.uniform2f(U.uRot, Math.sin(a.face), Math.cos(a.face));
@@ -2011,7 +2028,9 @@ function render(e, torch) {
     gl.uniform1f(U.uTall, 1); gl.uniform1f(U.uWide, 1); gl.uniform1f(U.uJaw, 0); gl.uniform1f(U.uGrin, 0);
     gl.uniform4f(U.uVar, 0.5, 0.5, 0.5, 0); gl.uniform3f(U.uTint, 1, 1, 1); gl.uniform2f(U.uBands, -1, -1);
     const bd = svBody && svBody[['t0', 't1', 't0', 't2'][Math.floor(SV.cycle || 0) % 4]];      // walking: the legs go as they move
+    gl.uniform1f(U.uHot, G.hot ? 0.72 : 0);            // red: a click now would catch them
     if (bd) { bindBuf(bd.buf); gl.drawArrays(gl.TRIANGLES, 0, bd.n); }
+    gl.uniform1f(U.uHot, 0);
   }
 }
 
@@ -2543,7 +2562,7 @@ function setStage(n) {
   tuneBeacon(at, n);
   if (n > 0) {                      // every job done wakes whichever sleeper is nearest
     let best = null, bd = 1e9;
-    for (const a of G.angels) { const d = Math.hypot(a.x - P.x, a.z - P.z); if (!a.awake && !LOOKS[a.i].sleeper && d < bd) { bd = d; best = a; } }
+    for (const a of G.angels) { const d = Math.hypot(a.x - P.x, a.z - P.z); if (!a.gone && !a.awake && !LOOKS[a.i].sleeper && d < bd) { bd = d; best = a; } }
     if (best) best.awake = true;
   }
 }
@@ -2568,6 +2587,10 @@ function startGame(mp) {
   G.mp = mp && mp.role ? Object.assign({ sendAt: 0, visAt: 0 }, mp) : null;
   const statue = !!(G.mp && G.mp.role === 'statue');
   if (G.mp) for (const id in G.mp.slots) { const a = G.angels[G.mp.slots[id]]; a.human = +id; a.awake = true; }
+  // Statues that are not in this round at all (the host asked for fewer computer statues): never drawn, never woken, and
+  // stood far off the map, out of everything's way. Every machine marks the same ones, from the start message.
+  if (G.mp) for (const i of (G.mp.out || [])) { const a = G.angels[i]; a.gone = true; a.hidden = true; a.x = -400 - i * 5; a.z = -400; a.wakeAt = Infinity; a.wakeNear = 0; }
+  $('game').classList.remove('seen'); $('tbUse').classList.remove('hot');
   if (statue) {
     const s = STATUES[G.mp.me];
     P.x = s.x; P.z = s.z; P.yaw = Math.atan2(START.x - s.x, -(START.z - s.z));
@@ -2893,6 +2916,7 @@ function updateStatues(dt, e) {
   if (e - G.flankAt > 0.25 && (pcz * MW + pcx !== G.flankCell || turned > 0.3)) { floodFlank(); G.flankAt = e; G.flankYaw = P.yaw; G.flankCell = pcz * MW + pcx; }
   let nearest = 99, any = 99;
   for (const a of G.angels) {
+    if (a.gone) continue;             // not in this round
     const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz);
     a.fx = a.x; a.fz = a.z; a.want = 0;
     a.see = los(P.x, P.z, a.x, a.z);
@@ -3677,7 +3701,7 @@ function netDrop(c) {              // host only: this player has gone, whether t
 }
 function netRoster() {             // host only: the list of who is in, sent to everyone whenever it changes
   NET.roster = [{ id: 0, name: NET.me, ping: 0, host: true, look: LOOK, kind: KIND }].concat(NET.conns.map(c => ({ id: c.id, name: c.name, ping: c.ping, look: c.look, kind: c.kind || 'husk' })));
-  NET.conns.forEach(c => { try { c.conn.send({ t: 'roster', you: c.id, list: NET.roster }); } catch (e) { /* ignore */ } });
+  NET.conns.forEach(c => { try { c.conn.send({ t: 'roster', you: c.id, list: NET.roster, bots: BOTS }); } catch (e) { /* ignore */ } });
   drawLobby(); mpRosterChanged();
 }
 function netPing() {
@@ -3707,7 +3731,7 @@ function netJoin(code) {
       if (!d || typeof d !== 'object') return;
       NET.heard = performance.now();
       if (d.t === 'roster') {       // who is in: sent whenever it changes, and every two seconds besides. Only the join screen gives way to the lobby for it
-        NET.roster = d.list; NET.myId = d.you;
+        NET.roster = d.list; NET.myId = d.you; NET.bots = d.bots;
         if (mode === 'lobby') drawLobby(); else if (mode === 'multi') showLobby();
         mpRosterChanged();
       }
@@ -3788,6 +3812,9 @@ function drawLobby() {
   });
   $('lobbyMsg').textContent = n < 2 ? 'It needs at least two of you.' : (host ? 'Start when everyone is in. ' : 'The host starts the game. ') + 'Each of you has one turn as the survivor; the rest of the time you are a statue.';
   $('lobbyStart').hidden = !host; $('lobbyStart').disabled = n < 2;
+  const sp = Math.max(1, n - 1), bn = botsNow();
+  $('botsN').textContent = bn; $('botsLess').hidden = $('botsMore').hidden = !host; $('botsLess').disabled = bn <= 0; $('botsMore').disabled = bn >= botsMax();
+  $('botsNote').textContent = (host ? '' : 'The host sets this. ') + 'Statues in a round: ' + (sp + bn) + ' (' + sp + (sp === 1 ? ' player' : ' players') + ', ' + bn + ' run by the computer). Never more than five.';
 }
 function showLobby() {
   const was = mode;
@@ -3811,6 +3838,18 @@ const KINDS = [
 const SLOT_KIND = ['husk', 'sleeper', 'loomer', 'assassin', 'husk'], GRAB_R = 0.95;
 let KIND = 'husk';
 try { const k = localStorage.getItem('quantum-lock.kind'); if (KINDS.some(x => x[0] === k)) KIND = k; } catch (e) { /* private window */ }
+// The host chooses how many of the statues the computer plays. With the players' own there are never more than five in a
+// round, so the most it can be is five less the number of statue players: none at all in a game of six.
+let BOTS = 5;
+try { const v = parseInt(localStorage.getItem('quantum-lock.bots'), 10); if (v >= 0 && v <= 5) BOTS = v; } catch (e) { /* private window */ }
+const botsMax = () => 5 - Math.max(1, NET.roster.length - 1);
+const botsNow = () => clamp(NET.role === 'host' ? BOTS : (NET.bots === undefined ? 5 : NET.bots), 0, botsMax());
+function setBots(n) {
+  if (NET.role !== 'host') return;
+  BOTS = clamp(n, 0, botsMax());
+  try { localStorage.setItem('quantum-lock.bots', String(BOTS)); } catch (e) { /* private window */ }
+  netRoster();
+}
 function mpPace(vx, vz) {          // how fast this kind of statue goes, as a multiple of the ordinary statue pace
   const k = G.mp.kind, e = ctx.currentTime - G.t0;
   if (k === 'loomer') return e - G.seenAt < 5 ? 1.3 : 0.5;
@@ -3858,6 +3897,11 @@ function mpAbility() {             // E: the husk's jump and the sleeper's screa
   } else return;
   mpHud();
 }
+function mpCanGrab() {             // would a click catch them now? Right on top of them, facing them, not seen, and past the first forty seconds
+  if (!G || G.over || !G.mp || G.mp.role !== 'statue' || G.held) return false;
+  const me = G.angels[G.mp.me], dx = SV.x - P.x, dz = SV.z - P.z, d = Math.hypot(dx, dz), f = forward();
+  return !me.hidden && ctx.currentTime - G.t0 >= GRACE && d < GRAB_R && (dx * f[0] + dz * f[2]) / (d || 1) > 0.4;
+}
 function mpGrab() {                // click: both arms out. It only catches from right on top of the survivor, unseen.
   if (!G || G.over || !G.mp || G.mp.role !== 'statue') return;
   const e = ctx.currentTime - G.t0;
@@ -3866,10 +3910,9 @@ function mpGrab() {                // click: both arms out. It only catches from
   G.mp.grabAt = e + 0.75;
   const el = $('grab'); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   noiseBurst('C', 0.16, 0.35, 1400);
-  const me = G.angels[G.mp.me], dx = SV.x - P.x, dz = SV.z - P.z, d = Math.hypot(dx, dz), f = forward();
-  if (me.hidden) { say('You cannot attack while you are unseen.', 3); return; }
+  if (G.angels[G.mp.me].hidden) { say('You cannot attack while you are unseen.', 3); return; }
   if (e < GRACE) { say('They cannot be caught in the first forty seconds.', 3); return; }
-  if (d < GRAB_R && (dx * f[0] + dz * f[2]) / (d || 1) > 0.4) netSend({ t: 'grab', to: 'sv', i: G.mp.me });
+  if (mpCanGrab()) netSend({ t: 'grab', to: 'sv', i: G.mp.me });
 }
 // Markers that show through walls: where a job has just been done, and for the sleeper where the house's jobs are.
 function mpMark(x, y, z, label, secs) {
@@ -3978,7 +4021,8 @@ function matchGo() {               // begin the round: each statue player gets t
     used[s] = 1; slots[id] = s; m.last[id] = m.picks[id];
   }
   delete m.last[m.sv];             // the survivor was nothing last round, so next round they may be anything
-  const msg = { t: 'start', seed: Math.floor(Math.random() * 1e9), sv: m.sv, slots };
+  const free = [0, 4, 2, 3, 1].filter(x => !used[x]), out = free.slice(Math.min(BOTS, free.length));      // the computer plays as many of the rest as the host asked for; the others sit the round out
+  const msg = { t: 'start', seed: Math.floor(Math.random() * 1e9), sv: m.sv, slots, out };
   NET.conns.forEach(c => { try { c.conn.send(msg); } catch (e) { /* ignore */ } });
   mpBegin(msg);
 }
@@ -4118,7 +4162,7 @@ function mpBegin(m) {              // everyone: build the same house from the sa
   NET.game = { sv: m.sv, slots: m.slots };
   if (gl && mine !== m.sv) makeSvBody(lookOf(m.sv));
   if (!rebuild(m.seed)) { $('lobbyMsg').textContent = 'This browser could not build the house.'; return; }
-  startGame({ role: mine === m.sv ? 'survivor' : 'statue', me: m.slots[mine], sv: m.sv, slots: m.slots });
+  startGame({ role: mine === m.sv ? 'survivor' : 'statue', me: m.slots[mine], sv: m.sv, slots: m.slots, out: m.out || [] });
 }
 function mpRosterChanged() {       // a statue whose player has gone is taken over by the computer
   if (!G || !G.mp || G.mp.role !== 'survivor' || G.over) return;
@@ -4203,7 +4247,8 @@ function tickStatue(now) {         // a statue player's frame
   }
   if (me.hidden) { if (cellAt(Math.floor(P.x / CS), Math.floor(P.z / CS)) === '.') { G.homeX = P.x; G.homeZ = P.z; } else { P.x = G.homeX; P.z = G.homeZ; } }   // unseen, it cannot leave the house
   me.x = P.x; me.z = P.z;
-  if (held !== G.held) { G.held = held; $('hint').hidden = !held; $('hint').textContent = held ? 'Seen. You cannot move or attack.' : ''; }
+  if (held !== G.held) { G.held = held; $('hint').hidden = !held; $('hint').textContent = held ? 'Seen. You cannot move or attack.' : ''; $('game').classList.toggle('seen', held); }      // and the picture turns to stone
+  const hot = mpCanGrab(); if (hot !== G.hot) { G.hot = hot; $('tbUse').classList.toggle('hot', hot); }
   if (e >= G.mp.sendAt) { G.mp.sendAt = e + 0.066; netSend({ t: 'm', to: 'sv', i: G.mp.me, x: r2(P.x), z: r2(P.z), mv: Math.hypot(P.x - ox, P.z - oz) > 0.0005 ? 1 : 0, h: me.hidden ? 1 : 0 }); }
   setListener();
   const nowA = ctx.currentTime;
@@ -4256,6 +4301,8 @@ $('boardBack').addEventListener('click', () => showLobby());
 $('mpJoin').addEventListener('click', () => { initAudio(); netJoin($('mpCode').value.trim()); });
 $('mpCode').addEventListener('keydown', e => { if (e.key === 'Enter') netJoin($('mpCode').value.trim()); });
 $('lobbyLeave').addEventListener('click', () => { netClose(); show('multi'); mpSay(''); });
+$('botsLess').addEventListener('click', () => setBots(botsNow() - 1));
+$('botsMore').addEventListener('click', () => setBots(botsNow() + 1));
 addEventListener('pagehide', netClose);
 
 // The clock runs on audio time, so it stops while the tab is hidden. They don't.
@@ -4298,15 +4345,16 @@ window.__ql = () => ({
     stage: G.stage, speed: G.speed, batt: G.batt, on: G.on, beam: G.beam, lamp: LAMP.level, out: G.out, aim: G.aim && G.aim.kind, gate: GATE.open, score: G.score || null,
     picks: G.picks.map(p => ({ kind: p.kind, x: p.x, y: p.y, z: p.z, taken: p.taken })),
     flees: G.flees, scuffle: lastScuffle, black: G.blackUntil > ctx.currentTime - G.t0,
-    angels: G.angels.map(a => ({ hidden: !!a.hidden, x: a.x, z: a.z, awake: a.awake, lit: a.lit, moving: a.moving, grin: a.grin, speed: a.sp, flee: a.flee ? (a.flee.lurk ? 'hiding' : 'running') : null }))
+    angels: G.angels.map(a => ({ hidden: !!a.hidden, gone: !!a.gone, x: a.x, z: a.z, awake: a.awake, lit: a.lit, moving: a.moving, grin: a.grin, speed: a.sp, flee: a.flee ? (a.flee.lurk ? 'hiding' : 'running') : null }))
   }
 });
 window.__ql.world = () => ({ seed, map: M.map(r => r.join('')), rooms: ROOMS, start: START, front: FRONT, gate: GATE, shed: SHED, statues: STATUES, picks: PICKS, uses: USES, marks: MARKS, lamp: LAMP, solids: SOLIDS.length, verts: levelN });
 window.__ql.set = o => Object.assign(DBG, o);
+window.__ql.bots = n => { if (n !== undefined) setBots(n); return { bots: botsNow(), max: botsMax() }; };
 window.__ql.death = (k, who) => playDeath(k, () => {}, who);
 window.__ql.music = () => ({ on: musicOn, parts: musicBufs && musicBufs.map(m => ({ secs: +m.buf.duration.toFixed(2), from: +m.cut.from.toFixed(3), len: +m.cut.len.toFixed(2) })), deathWav: deathBuf && +deathBuf.duration.toFixed(2), deathVia, level: musicGain && musicGain.gain.value });
 window.__ql.mp = () => G && G.mp && { kind: G.mp.kind, used: !!G.mp.used, hidden: G.mp.role === 'statue' && !!G.angels[G.mp.me].hidden, marks: (G.marks || []).map(k => k.label), goal: $('goal').textContent, say: $('say').textContent,
-  role: G.mp.role, me: G.mp.me, sv: G.mp.sv, held: !!G.held, SV: { x: SV.x, z: SV.z, yaw: SV.yaw, beam: SV.beam, cycle: SV.cycle || 0 }, body: svBody ? Object.keys(svBody).length : 0, title: $('endTitle').textContent };
+  role: G.mp.role, me: G.mp.me, sv: G.mp.sv, held: !!G.held, hot: !!G.hot, SV: { x: SV.x, z: SV.z, yaw: SV.yaw, beam: SV.beam, cycle: SV.cycle || 0 }, body: svBody ? Object.keys(svBody).length : 0, title: $('endTitle').textContent };
 window.__ql.look = l => { if (l) setLook(l); return LOOK; };
 window.__ql.choose = k => { if (NET.role === 'host') matchChoose(0, k); else NET.host.send({ t: 'choose', kind: k }); };
 window.__ql.match = () => ({ pick: PICK && Object.assign({}, PICK.d, { left: PICK.ends === Infinity ? -1 : Math.round((PICK.ends - performance.now()) / 1000) }), board: BOARD, host: NET.match && { phase: NET.match.phase, turn: NET.match.turn, total: NET.match.total, gain: NET.match.gain } });

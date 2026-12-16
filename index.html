@@ -208,8 +208,9 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
   <section class="screen" id="multi" hidden>
     <div class="col">
       <h2>Multiplayer</h2>
-      <p>One of you is the survivor and the rest are the statues, and you take it in turns. One person hosts, and gives the others a four-digit code.</p>
-      <p><label>Your name <input id="mpName" maxlength="12" autocomplete="off" spellcheck="false"></label></p>
+      <p id="mpIntro">One of you is the survivor and the rest are the statues, and you take it in turns. One person hosts, and gives the others a four-digit code.</p>
+      <p id="mpNameRow"><label>Your name <input id="mpName" maxlength="12" autocomplete="off" spellcheck="false"></label></p>
+      <div class="row" id="mpRoomRow" hidden><button class="btn" id="mpRoom">Play with everyone here</button></div>
       <div class="row"><button class="btn" id="mpHost">Host a game</button></div>
       <p style="margin-top:1.4em"><label>Or join with a code <input id="mpCode" inputmode="numeric" maxlength="4" autocomplete="off"></label> <button class="btn" id="mpJoin">Join</button></p>
       <p class="msg" id="mpMsg" aria-live="polite"></p>
@@ -301,6 +302,7 @@ input:focus{outline:none; box-shadow:inset 0 -2px 0 var(--tungsten)}
 
 <canvas id="death" hidden></canvas>
 
+<script src="/_arcade/arcade.js"></script>
 <script id="peerjs">/* PeerJS 1.5.5, peerjs.com, MIT licence. Used only by multiplayer, to connect players' browsers to each other. */
 (()=>{function e(e,t,n,r){Object.defineProperty(e,t,{get:n,set:r,enumerable:!0,configurable:!0})}function t(e){return e&&e.__esModule?e.default:e}class n{constructor(){this.chunkedMTU=16300,this._dataCount=1,this.chunk=e=>{let t=[],n=e.byteLength,r=Math.ceil(n/this.chunkedMTU),i=0,s=0;for(;s<n;){let o=Math.min(n,s+this.chunkedMTU),a=e.slice(s,o),c={__peerData:this._dataCount,n:i,data:a,total:r};t.push(c),s=o,i++}return this._dataCount++,t}}}class r{append_buffer(e){this.flush(),this._parts.push(e)}append(e){this._pieces.push(e)}flush(){if(this._pieces.length>0){let e=new Uint8Array(this._pieces);this._parts.push(e),this._pieces=[]}}toArrayBuffer(){let e=[];for(let t of this._parts)e.push(t);return function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e){let e=new Uint8Array(t.buffer,t.byteOffset,t.byteLength);n.set(e,r),r+=t.byteLength}return n}(e).buffer}constructor(){this.encoder=new TextEncoder,this._pieces=[],this._parts=[]}}function i(e){return new o(e).unpack()}function s(e){let t=new a,n=t.pack(e);return n instanceof Promise?n.then(()=>t.getBuffer()):t.getBuffer()}class o{unpack(){let e,t=this.unpack_uint8();if(t<128)return t;if((224^t)<32)return(224^t)-32;if((e=160^t)<=15)return this.unpack_raw(e);if((e=176^t)<=15)return this.unpack_string(e);if((e=144^t)<=15)return this.unpack_array(e);if((e=128^t)<=15)return this.unpack_map(e);switch(t){case 192:return null;case 193:case 212:case 213:case 214:case 215:return;case 194:return!1;case 195:return!0;case 202:return this.unpack_float();case 203:return this.unpack_double();case 204:return this.unpack_uint8();case 205:return this.unpack_uint16();case 206:return this.unpack_uint32();case 207:return this.unpack_uint64();case 208:return this.unpack_int8();case 209:return this.unpack_int16();case 210:return this.unpack_int32();case 211:return this.unpack_int64();case 216:return e=this.unpack_uint16(),this.unpack_string(e);case 217:return e=this.unpack_uint32(),this.unpack_string(e);case 218:return e=this.unpack_uint16(),this.unpack_raw(e);case 219:return e=this.unpack_uint32(),this.unpack_raw(e);case 220:return e=this.unpack_uint16(),this.unpack_array(e);case 221:return e=this.unpack_uint32(),this.unpack_array(e);case 222:return e=this.unpack_uint16(),this.unpack_map(e);case 223:return e=this.unpack_uint32(),this.unpack_map(e)}}unpack_uint8(){let e=255&this.dataView[this.index];return this.index++,e}unpack_uint16(){let e=this.read(2),t=(255&e[0])*256+(255&e[1]);return this.index+=2,t}unpack_uint32(){let e=this.read(4),t=((256*e[0]+e[1])*256+e[2])*256+e[3];return this.index+=4,t}unpack_uint64(){let e=this.read(8),t=((((((256*e[0]+e[1])*256+e[2])*256+e[3])*256+e[4])*256+e[5])*256+e[6])*256+e[7];return this.index+=8,t}unpack_int8(){let e=this.unpack_uint8();return e<128?e:e-256}unpack_int16(){let e=this.unpack_uint16();return e<32768?e:e-65536}unpack_int32(){let e=this.unpack_uint32();return e<0x80000000?e:e-0x100000000}unpack_int64(){let e=this.unpack_uint64();return e<0x8000000000000000?e:e-0xffffffffffffffff}unpack_raw(e){if(this.length<this.index+e)throw Error(`BinaryPackFailure: index is out of range ${this.index} ${e} ${this.length}`);let t=this.dataBuffer.slice(this.index,this.index+e);return this.index+=e,t}unpack_string(e){let t,n,r=this.read(e),i=0,s="";for(;i<e;)(t=r[i])<160?(n=t,i++):(192^t)<32?(n=(31&t)<<6|63&r[i+1],i+=2):(224^t)<16?(n=(15&t)<<12|(63&r[i+1])<<6|63&r[i+2],i+=3):(n=(7&t)<<18|(63&r[i+1])<<12|(63&r[i+2])<<6|63&r[i+3],i+=4),s+=String.fromCodePoint(n);return this.index+=e,s}unpack_array(e){let t=Array(e);for(let n=0;n<e;n++)t[n]=this.unpack();return t}unpack_map(e){let t={};for(let n=0;n<e;n++)t[this.unpack()]=this.unpack();return t}unpack_float(){let e=this.unpack_uint32();return(0==e>>31?1:-1)*(8388607&e|8388608)*2**((e>>23&255)-127-23)}unpack_double(){let e=this.unpack_uint32(),t=this.unpack_uint32(),n=(e>>20&2047)-1023;return(0==e>>31?1:-1)*((1048575&e|1048576)*2**(n-20)+t*2**(n-52))}read(e){let t=this.index;if(t+e<=this.length)return this.dataView.subarray(t,t+e);throw Error("BinaryPackFailure: read index out of range")}constructor(e){this.index=0,this.dataBuffer=e,this.dataView=new Uint8Array(this.dataBuffer),this.length=this.dataBuffer.byteLength}}class a{getBuffer(){return this._bufferBuilder.toArrayBuffer()}pack(e){if("string"==typeof e)this.pack_string(e);else if("number"==typeof e)Math.floor(e)===e?this.pack_integer(e):this.pack_double(e);else if("boolean"==typeof e)!0===e?this._bufferBuilder.append(195):!1===e&&this._bufferBuilder.append(194);else if(void 0===e)this._bufferBuilder.append(192);else if("object"==typeof e)if(null===e)this._bufferBuilder.append(192);else{let t=e.constructor;if(e instanceof Array){let t=this.pack_array(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else if(e instanceof ArrayBuffer)this.pack_bin(new Uint8Array(e));else if("BYTES_PER_ELEMENT"in e)this.pack_bin(new Uint8Array(e.buffer,e.byteOffset,e.byteLength));else if(e instanceof Date)this.pack_string(e.toString());else if(e instanceof Blob)return e.arrayBuffer().then(e=>{this.pack_bin(new Uint8Array(e)),this._bufferBuilder.flush()});else if(t==Object||t.toString().startsWith("class")){let t=this.pack_object(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else throw Error(`Type "${t.toString()}" not yet supported`)}else throw Error(`Type "${typeof e}" not yet supported`);this._bufferBuilder.flush()}pack_bin(e){let t=e.length;if(t<=15)this.pack_uint8(160+t);else if(t<=65535)this._bufferBuilder.append(218),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(219),this.pack_uint32(t);else throw Error("Invalid length");this._bufferBuilder.append_buffer(e)}pack_string(e){let t=this._textEncoder.encode(e),n=t.length;if(n<=15)this.pack_uint8(176+n);else if(n<=65535)this._bufferBuilder.append(216),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(217),this.pack_uint32(n);else throw Error("Invalid length");this._bufferBuilder.append_buffer(t)}pack_array(e){let t=e.length;if(t<=15)this.pack_uint8(144+t);else if(t<=65535)this._bufferBuilder.append(220),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(221),this.pack_uint32(t);else throw Error("Invalid length");let n=r=>{if(r<t){let t=this.pack(e[r]);return t instanceof Promise?t.then(()=>n(r+1)):n(r+1)}};return n(0)}pack_integer(e){if(e>=-32&&e<=127)this._bufferBuilder.append(255&e);else if(e>=0&&e<=255)this._bufferBuilder.append(204),this.pack_uint8(e);else if(e>=-128&&e<=127)this._bufferBuilder.append(208),this.pack_int8(e);else if(e>=0&&e<=65535)this._bufferBuilder.append(205),this.pack_uint16(e);else if(e>=-32768&&e<=32767)this._bufferBuilder.append(209),this.pack_int16(e);else if(e>=0&&e<=0xffffffff)this._bufferBuilder.append(206),this.pack_uint32(e);else if(e>=-0x80000000&&e<=0x7fffffff)this._bufferBuilder.append(210),this.pack_int32(e);else if(e>=-0x8000000000000000&&e<=0x8000000000000000)this._bufferBuilder.append(211),this.pack_int64(e);else if(e>=0&&e<=0xffffffffffffffff)this._bufferBuilder.append(207),this.pack_uint64(e);else throw Error("Invalid integer")}pack_double(e){let t=0;e<0&&(t=1,e=-e);let n=Math.floor(Math.log(e)/Math.LN2),r=Math.floor((e/2**n-1)*0x10000000000000),i=t<<31|n+1023<<20|r/0x100000000&1048575;this._bufferBuilder.append(203),this.pack_int32(i),this.pack_int32(r%0x100000000)}pack_object(e){let t=Object.keys(e),n=t.length;if(n<=15)this.pack_uint8(128+n);else if(n<=65535)this._bufferBuilder.append(222),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(223),this.pack_uint32(n);else throw Error("Invalid length");let r=n=>{if(n<t.length){let i=t[n];if(e.hasOwnProperty(i)){this.pack(i);let t=this.pack(e[i]);if(t instanceof Promise)return t.then(()=>r(n+1))}return r(n+1)}};return r(0)}pack_uint8(e){this._bufferBuilder.append(e)}pack_uint16(e){this._bufferBuilder.append(e>>8),this._bufferBuilder.append(255&e)}pack_uint32(e){let t=0|e;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t)}pack_uint64(e){let t=e/0x100000000,n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}pack_int8(e){this._bufferBuilder.append(255&e)}pack_int16(e){this._bufferBuilder.append((65280&e)>>8),this._bufferBuilder.append(255&e)}pack_int32(e){this._bufferBuilder.append(e>>>24&255),this._bufferBuilder.append((0xff0000&e)>>>16),this._bufferBuilder.append((65280&e)>>>8),this._bufferBuilder.append(255&e)}pack_int64(e){let t=Math.floor(e/0x100000000),n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}constructor(){this._bufferBuilder=new r,this._textEncoder=new TextEncoder}}"use strict";let c=!0,p=!0;function d(e,t,n){let r=e.match(t);return r&&r.length>=n&&parseInt(r[n],10)}function l(e,t,n){if(!e.RTCPeerConnection)return;let r=e.RTCPeerConnection.prototype,i=r.addEventListener;r.addEventListener=function(e,r){if(e!==t)return i.apply(this,arguments);let s=e=>{let t=n(e);t&&(r.handleEvent?r.handleEvent(t):r(t))};return this._eventMap=this._eventMap||{},this._eventMap[t]||(this._eventMap[t]=new Map),this._eventMap[t].set(r,s),i.apply(this,[e,s])};let s=r.removeEventListener;r.removeEventListener=function(e,n){if(e!==t||!this._eventMap||!this._eventMap[t]||!this._eventMap[t].has(n))return s.apply(this,arguments);let r=this._eventMap[t].get(n);return this._eventMap[t].delete(n),0===this._eventMap[t].size&&delete this._eventMap[t],0===Object.keys(this._eventMap).length&&delete this._eventMap,s.apply(this,[e,r])},Object.defineProperty(r,"on"+t,{get(){return this["_on"+t]},set(e){this["_on"+t]&&(this.removeEventListener(t,this["_on"+t]),delete this["_on"+t]),e&&this.addEventListener(t,this["_on"+t]=e)},enumerable:!0,configurable:!0})}function h(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(c=e,e?"adapter.js logging disabled":"adapter.js logging enabled")}function u(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(p=!e,"adapter.js deprecation warnings "+(e?"disabled":"enabled"))}function f(){"object"==typeof window&&(c||"undefined"!=typeof console&&"function"==typeof console.log&&console.log.apply(console,arguments))}function m(e,t){p&&console.warn(e+" is deprecated, please use "+t+" instead.")}function _(e){return"[object Object]"===Object.prototype.toString.call(e)}function g(e,t,n){let r=n?"outbound-rtp":"inbound-rtp",i=new Map;if(null===t)return i;let s=[];return e.forEach(e=>{"track"===e.type&&e.trackIdentifier===t.id&&s.push(e)}),s.forEach(t=>{e.forEach(n=>{n.type===r&&n.trackId===t.id&&function e(t,n,r){!n||r.has(n.id)||(r.set(n.id,n),Object.keys(n).forEach(i=>{i.endsWith("Id")?e(t,t.get(n[i]),r):i.endsWith("Ids")&&n[i].forEach(n=>{e(t,t.get(n),r)})}))}(e,n,i)})}),i}"use strict";var y={};function C(e,t){let n=e&&e.navigator;if(!n.mediaDevices)return;let r=function(e){if("object"!=typeof e||e.mandatory||e.optional)return e;let t={};return Object.keys(e).forEach(n=>{if("require"===n||"advanced"===n||"mediaSource"===n)return;let r="object"==typeof e[n]?e[n]:{ideal:e[n]};void 0!==r.exact&&"number"==typeof r.exact&&(r.min=r.max=r.exact);let i=function(e,t){return e?e+t.charAt(0).toUpperCase()+t.slice(1):"deviceId"===t?"sourceId":t};if(void 0!==r.ideal){t.optional=t.optional||[];let e={};"number"==typeof r.ideal?(e[i("min",n)]=r.ideal,t.optional.push(e),(e={})[i("max",n)]=r.ideal):e[i("",n)]=r.ideal,t.optional.push(e)}void 0!==r.exact&&"number"!=typeof r.exact?(t.mandatory=t.mandatory||{},t.mandatory[i("",n)]=r.exact):["min","max"].forEach(e=>{void 0!==r[e]&&(t.mandatory=t.mandatory||{},t.mandatory[i(e,n)]=r[e])})}),e.advanced&&(t.optional=(t.optional||[]).concat(e.advanced)),t},i=function(e,i){if(t.version>=61)return i(e);if((e=JSON.parse(JSON.stringify(e)))&&"object"==typeof e.audio){let t=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])};t((e=JSON.parse(JSON.stringify(e))).audio,"autoGainControl","googAutoGainControl"),t(e.audio,"noiseSuppression","googNoiseSuppression"),e.audio=r(e.audio)}if(e&&"object"==typeof e.video){let s=e.video.facingMode;s=s&&("object"==typeof s?s:{ideal:s});let o=t.version<66;if(s&&("user"===s.exact||"environment"===s.exact||"user"===s.ideal||"environment"===s.ideal)&&!(n.mediaDevices.getSupportedConstraints&&n.mediaDevices.getSupportedConstraints().facingMode&&!o)){let t;if(delete e.video.facingMode,"environment"===s.exact||"environment"===s.ideal?t=["back","rear"]:("user"===s.exact||"user"===s.ideal)&&(t=["front"]),t)return n.mediaDevices.enumerateDevices().then(n=>{let o=(n=n.filter(e=>"videoinput"===e.kind)).find(e=>t.some(t=>e.label.toLowerCase().includes(t)));return!o&&n.length&&t.includes("back")&&(o=n[n.length-1]),o&&(e.video.deviceId=s.exact?{exact:o.deviceId}:{ideal:o.deviceId}),e.video=r(e.video),f("chrome: "+JSON.stringify(e)),i(e)})}e.video=r(e.video)}return f("chrome: "+JSON.stringify(e)),i(e)},s=function(e){return t.version>=64?e:{name:({PermissionDeniedError:"NotAllowedError",PermissionDismissedError:"NotAllowedError",InvalidStateError:"NotAllowedError",DevicesNotFoundError:"NotFoundError",ConstraintNotSatisfiedError:"OverconstrainedError",TrackStartError:"NotReadableError",MediaDeviceFailedDueToShutdown:"NotAllowedError",MediaDeviceKillSwitchOn:"NotAllowedError",TabCaptureError:"AbortError",ScreenCaptureError:"AbortError",DeviceCaptureError:"AbortError"})[e.name]||e.name,message:e.message,constraint:e.constraint||e.constraintName,toString(){return this.name+(this.message&&": ")+this.message}}};if(n.getUserMedia=(function(e,t,r){i(e,e=>{n.webkitGetUserMedia(e,t,e=>{r&&r(s(e))})})}).bind(n),n.mediaDevices.getUserMedia){let e=n.mediaDevices.getUserMedia.bind(n.mediaDevices);n.mediaDevices.getUserMedia=function(t){return i(t,t=>e(t).then(e=>{if(t.audio&&!e.getAudioTracks().length||t.video&&!e.getVideoTracks().length)throw e.getTracks().forEach(e=>{e.stop()}),new DOMException("","NotFoundError");return e},e=>Promise.reject(s(e))))}}}"use strict";function v(e){e.MediaStream=e.MediaStream||e.webkitMediaStream}function b(e){if("object"!=typeof e||!e.RTCPeerConnection||"ontrack"in e.RTCPeerConnection.prototype)l(e,"track",e=>(e.transceiver||Object.defineProperty(e,"transceiver",{value:{receiver:e.receiver}}),e));else{Object.defineProperty(e.RTCPeerConnection.prototype,"ontrack",{get(){return this._ontrack},set(e){this._ontrack&&this.removeEventListener("track",this._ontrack),this.addEventListener("track",this._ontrack=e)},enumerable:!0,configurable:!0});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){return this._ontrackpoly||(this._ontrackpoly=t=>{t.stream.addEventListener("addtrack",n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.track.id):{track:n.track};let i=new Event("track");i.track=n.track,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)}),t.stream.getTracks().forEach(n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.id):{track:n};let i=new Event("track");i.track=n,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)})},this.addEventListener("addstream",this._ontrackpoly)),t.apply(this,arguments)}}}function T(e){if("object"==typeof e&&e.RTCPeerConnection&&!("getSenders"in e.RTCPeerConnection.prototype)&&"createDTMFSender"in e.RTCPeerConnection.prototype){let t=function(e,t){return{track:t,get dtmf(){return void 0===this._dtmf&&("audio"===t.kind?this._dtmf=e.createDTMFSender(t):this._dtmf=null),this._dtmf},_pc:e}};if(!e.RTCPeerConnection.prototype.getSenders){e.RTCPeerConnection.prototype.getSenders=function(){return this._senders=this._senders||[],this._senders.slice()};let n=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,r){let i=n.apply(this,arguments);return i||(i=t(this,e),this._senders.push(i)),i};let r=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){r.apply(this,arguments);let t=this._senders.indexOf(e);-1!==t&&this._senders.splice(t,1)}}let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._senders=this._senders||[],n.apply(this,[e]),e.getTracks().forEach(e=>{this._senders.push(t(this,e))})};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){this._senders=this._senders||[],r.apply(this,[e]),e.getTracks().forEach(e=>{let t=this._senders.find(t=>t.track===e);t&&this._senders.splice(this._senders.indexOf(t),1)})}}else if("object"==typeof e&&e.RTCPeerConnection&&"getSenders"in e.RTCPeerConnection.prototype&&"createDTMFSender"in e.RTCPeerConnection.prototype&&e.RTCRtpSender&&!("dtmf"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e},Object.defineProperty(e.RTCRtpSender.prototype,"dtmf",{get(){return void 0===this._dtmf&&("audio"===this.track.kind?this._dtmf=this._pc.createDTMFSender(this.track):this._dtmf=null),this._dtmf}})}}function S(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender&&e.RTCRtpReceiver))return;if(!("getStats"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!0))}}if(!("getStats"in e.RTCRtpReceiver.prototype)){let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!1))}}if(!("getStats"in e.RTCRtpSender.prototype&&"getStats"in e.RTCRtpReceiver.prototype))return;let t=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){if(arguments.length>0&&arguments[0]instanceof e.MediaStreamTrack){let e,t,n,r=arguments[0];return(this.getSenders().forEach(t=>{t.track===r&&(e?n=!0:e=t)}),this.getReceivers().forEach(e=>(e.track===r&&(t?n=!0:t=e),e.track===r)),n||e&&t)?Promise.reject(new DOMException("There are more than one sender or receiver for the track.","InvalidAccessError")):e?e.getStats():t?t.getStats():Promise.reject(new DOMException("There is no sender or receiver for the track.","InvalidAccessError"))}return t.apply(this,arguments)}}function k(e){e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},Object.keys(this._shimmedLocalStreams).map(e=>this._shimmedLocalStreams[e][0])};let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,n){if(!n)return t.apply(this,arguments);this._shimmedLocalStreams=this._shimmedLocalStreams||{};let r=t.apply(this,arguments);return this._shimmedLocalStreams[n.id]?-1===this._shimmedLocalStreams[n.id].indexOf(r)&&this._shimmedLocalStreams[n.id].push(r):this._shimmedLocalStreams[n.id]=[n,r],r};let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._shimmedLocalStreams=this._shimmedLocalStreams||{},e.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")});let t=this.getSenders();n.apply(this,arguments);let r=this.getSenders().filter(e=>-1===t.indexOf(e));this._shimmedLocalStreams[e.id]=[e].concat(r)};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},delete this._shimmedLocalStreams[e.id],r.apply(this,arguments)};let i=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},e&&Object.keys(this._shimmedLocalStreams).forEach(t=>{let n=this._shimmedLocalStreams[t].indexOf(e);-1!==n&&this._shimmedLocalStreams[t].splice(n,1),1===this._shimmedLocalStreams[t].length&&delete this._shimmedLocalStreams[t]}),i.apply(this,arguments)}}function R(e,t){if(!e.RTCPeerConnection)return;if(e.RTCPeerConnection.prototype.addTrack&&t.version>=65)return k(e);let n=e.RTCPeerConnection.prototype.getLocalStreams;e.RTCPeerConnection.prototype.getLocalStreams=function(){let e=n.apply(this);return this._reverseStreams=this._reverseStreams||{},e.map(e=>this._reverseStreams[e.id])};let r=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(t){if(this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},t.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")}),!this._reverseStreams[t.id]){let n=new e.MediaStream(t.getTracks());this._streams[t.id]=n,this._reverseStreams[n.id]=t,t=n}r.apply(this,[t])};let i=e.RTCPeerConnection.prototype.removeStream;function s(e,t){let n=t.sdp;return Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(i.id,"g"),r.id)}),new RTCSessionDescription({type:t.type,sdp:n})}e.RTCPeerConnection.prototype.removeStream=function(e){this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},i.apply(this,[this._streams[e.id]||e]),delete this._reverseStreams[this._streams[e.id]?this._streams[e.id].id:e.id],delete this._streams[e.id]},e.RTCPeerConnection.prototype.addTrack=function(t,n){if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");let r=[].slice.call(arguments,1);if(1!==r.length||!r[0].getTracks().find(e=>e===t))throw new DOMException("The adapter.js addTrack polyfill only supports a single  stream which is associated with the specified track.","NotSupportedError");if(this.getSenders().find(e=>e.track===t))throw new DOMException("Track already exists.","InvalidAccessError");this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{};let i=this._streams[n.id];if(i)i.addTrack(t),Promise.resolve().then(()=>{this.dispatchEvent(new Event("negotiationneeded"))});else{let r=new e.MediaStream([t]);this._streams[n.id]=r,this._reverseStreams[r.id]=n,this.addStream(r)}return this.getSenders().find(e=>e.track===t)},["createOffer","createAnswer"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){let e=arguments,t=arguments.length&&"function"==typeof arguments[0];return t?n.apply(this,[t=>{let n=s(this,t);e[0].apply(null,[n])},t=>{e[1]&&e[1].apply(null,t)},arguments[2]]):n.apply(this,arguments).then(e=>s(this,e))}})[t]});let o=e.RTCPeerConnection.prototype.setLocalDescription;e.RTCPeerConnection.prototype.setLocalDescription=function(){var e,t;let n;return arguments.length&&arguments[0].type?(arguments[0]=(e=this,t=arguments[0],n=t.sdp,Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(r.id,"g"),i.id)}),new RTCSessionDescription({type:t.type,sdp:n})),o.apply(this,arguments)):o.apply(this,arguments)};let a=Object.getOwnPropertyDescriptor(e.RTCPeerConnection.prototype,"localDescription");Object.defineProperty(e.RTCPeerConnection.prototype,"localDescription",{get(){let e=a.get.apply(this);return""===e.type?e:s(this,e)}}),e.RTCPeerConnection.prototype.removeTrack=function(e){let t;if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");if(!e._pc)throw new DOMException("Argument 1 of RTCPeerConnection.removeTrack does not implement interface RTCRtpSender.","TypeError");if(e._pc!==this)throw new DOMException("Sender was not created by this connection.","InvalidAccessError");this._streams=this._streams||{},Object.keys(this._streams).forEach(n=>{this._streams[n].getTracks().find(t=>e.track===t)&&(t=this._streams[n])}),t&&(1===t.getTracks().length?this.removeStream(this._reverseStreams[t.id]):t.removeTrack(e.track),this.dispatchEvent(new Event("negotiationneeded")))}}function P(e,t){!e.RTCPeerConnection&&e.webkitRTCPeerConnection&&(e.RTCPeerConnection=e.webkitRTCPeerConnection),e.RTCPeerConnection&&t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]})}function w(e,t){l(e,"negotiationneeded",e=>{let n=e.target;if(!(t.version<72)&&(!n.getConfiguration||"plan-b"!==n.getConfiguration().sdpSemantics)||"stable"===n.signalingState)return e})}"use strict";e(y,"shimMediaStream",()=>v),e(y,"shimOnTrack",()=>b),e(y,"shimGetSendersWithDtmf",()=>T),e(y,"shimSenderReceiverGetStats",()=>S),e(y,"shimAddTrackRemoveTrackWithNative",()=>k),e(y,"shimAddTrackRemoveTrack",()=>R),e(y,"shimPeerConnection",()=>P),e(y,"fixNegotiationNeeded",()=>w),e(y,"shimGetUserMedia",()=>C);var E={};function x(e,t){let n=e&&e.navigator,r=e&&e.MediaStreamTrack;if(n.getUserMedia=function(e,t,r){m("navigator.getUserMedia","navigator.mediaDevices.getUserMedia"),n.mediaDevices.getUserMedia(e).then(t,r)},!(t.version>55&&"autoGainControl"in n.mediaDevices.getSupportedConstraints())){let e=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])},t=n.mediaDevices.getUserMedia.bind(n.mediaDevices);if(n.mediaDevices.getUserMedia=function(n){return"object"==typeof n&&"object"==typeof n.audio&&(e((n=JSON.parse(JSON.stringify(n))).audio,"autoGainControl","mozAutoGainControl"),e(n.audio,"noiseSuppression","mozNoiseSuppression")),t(n)},r&&r.prototype.getSettings){let t=r.prototype.getSettings;r.prototype.getSettings=function(){let n=t.apply(this,arguments);return e(n,"mozAutoGainControl","autoGainControl"),e(n,"mozNoiseSuppression","noiseSuppression"),n}}if(r&&r.prototype.applyConstraints){let t=r.prototype.applyConstraints;r.prototype.applyConstraints=function(n){return"audio"===this.kind&&"object"==typeof n&&(e(n=JSON.parse(JSON.stringify(n)),"autoGainControl","mozAutoGainControl"),e(n,"noiseSuppression","mozNoiseSuppression")),t.apply(this,[n])}}}}"use strict";function D(e,t){e.navigator.mediaDevices&&"getDisplayMedia"in e.navigator.mediaDevices||e.navigator.mediaDevices&&(e.navigator.mediaDevices.getDisplayMedia=function(n){if(!(n&&n.video)){let e=new DOMException("getDisplayMedia without video constraints is undefined");return e.name="NotFoundError",e.code=8,Promise.reject(e)}return!0===n.video?n.video={mediaSource:t}:n.video.mediaSource=t,e.navigator.mediaDevices.getUserMedia(n)})}"use strict";function I(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function M(e,t){if("object"!=typeof e||!(e.RTCPeerConnection||e.mozRTCPeerConnection))return;!e.RTCPeerConnection&&e.mozRTCPeerConnection&&(e.RTCPeerConnection=e.mozRTCPeerConnection),t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]});let n={inboundrtp:"inbound-rtp",outboundrtp:"outbound-rtp",candidatepair:"candidate-pair",localcandidate:"local-candidate",remotecandidate:"remote-candidate"},r=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){let[e,i,s]=arguments;return r.apply(this,[e||null]).then(e=>{if(t.version<53&&!i)try{e.forEach(e=>{e.type=n[e.type]||e.type})}catch(t){if("TypeError"!==t.name)throw t;e.forEach((t,r)=>{e.set(r,Object.assign({},t,{type:n[t.type]||t.type}))})}return e}).then(i,s)}}function O(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpSender.prototype)return;let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){return this.track?this._pc.getStats(this.track):Promise.resolve(new Map)}}function L(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpReceiver.prototype)return;let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){return this._pc.getStats(this.track)}}function A(e){!e.RTCPeerConnection||"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){m("removeStream","removeTrack"),this.getSenders().forEach(t=>{t.track&&e.getTracks().includes(t.track)&&this.removeTrack(t)})})}function j(e){e.DataChannel&&!e.RTCDataChannel&&(e.RTCDataChannel=e.DataChannel)}function B(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.addTransceiver;t&&(e.RTCPeerConnection.prototype.addTransceiver=function(){this.setParametersPromises=[];let e=arguments[1]&&arguments[1].sendEncodings;void 0===e&&(e=[]);let n=(e=[...e]).length>0;n&&e.forEach(e=>{if("rid"in e&&!/^[a-z0-9]{0,16}$/i.test(e.rid))throw TypeError("Invalid RID value provided.");if("scaleResolutionDownBy"in e&&!(parseFloat(e.scaleResolutionDownBy)>=1))throw RangeError("scale_resolution_down_by must be >= 1.0");if("maxFramerate"in e&&!(parseFloat(e.maxFramerate)>=0))throw RangeError("max_framerate must be >= 0.0")});let r=t.apply(this,arguments);if(n){let{sender:t}=r,n=t.getParameters();"encodings"in n&&(1!==n.encodings.length||0!==Object.keys(n.encodings[0]).length)||(n.encodings=e,t.sendEncodings=e,this.setParametersPromises.push(t.setParameters(n).then(()=>{delete t.sendEncodings}).catch(()=>{delete t.sendEncodings})))}return r})}function U(e){if(!("object"==typeof e&&e.RTCRtpSender))return;let t=e.RTCRtpSender.prototype.getParameters;t&&(e.RTCRtpSender.prototype.getParameters=function(){let e=t.apply(this,arguments);return"encodings"in e||(e.encodings=[].concat(this.sendEncodings||[{}])),e})}function F(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}function N(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createAnswer;e.RTCPeerConnection.prototype.createAnswer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}"use strict";e(E,"shimOnTrack",()=>I),e(E,"shimPeerConnection",()=>M),e(E,"shimSenderGetStats",()=>O),e(E,"shimReceiverGetStats",()=>L),e(E,"shimRemoveStream",()=>A),e(E,"shimRTCDataChannel",()=>j),e(E,"shimAddTransceiver",()=>B),e(E,"shimGetParameters",()=>U),e(E,"shimCreateOffer",()=>F),e(E,"shimCreateAnswer",()=>N),e(E,"shimGetUserMedia",()=>x),e(E,"shimGetDisplayMedia",()=>D);var z={};function $(e){if("object"==typeof e&&e.RTCPeerConnection){if("getLocalStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._localStreams||(this._localStreams=[]),this._localStreams}),!("addStream"in e.RTCPeerConnection.prototype)){let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addStream=function(e){this._localStreams||(this._localStreams=[]),this._localStreams.includes(e)||this._localStreams.push(e),e.getAudioTracks().forEach(n=>t.call(this,n,e)),e.getVideoTracks().forEach(n=>t.call(this,n,e))},e.RTCPeerConnection.prototype.addTrack=function(e,...n){return n&&n.forEach(e=>{this._localStreams?this._localStreams.includes(e)||this._localStreams.push(e):this._localStreams=[e]}),t.apply(this,arguments)}}"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){this._localStreams||(this._localStreams=[]);let t=this._localStreams.indexOf(e);if(-1===t)return;this._localStreams.splice(t,1);let n=e.getTracks();this.getSenders().forEach(e=>{n.includes(e.track)&&this.removeTrack(e)})})}}function V(e){if("object"==typeof e&&e.RTCPeerConnection&&("getRemoteStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getRemoteStreams=function(){return this._remoteStreams?this._remoteStreams:[]}),!("onaddstream"in e.RTCPeerConnection.prototype))){Object.defineProperty(e.RTCPeerConnection.prototype,"onaddstream",{get(){return this._onaddstream},set(e){this._onaddstream&&(this.removeEventListener("addstream",this._onaddstream),this.removeEventListener("track",this._onaddstreampoly)),this.addEventListener("addstream",this._onaddstream=e),this.addEventListener("track",this._onaddstreampoly=e=>{e.streams.forEach(e=>{if(this._remoteStreams||(this._remoteStreams=[]),this._remoteStreams.includes(e))return;this._remoteStreams.push(e);let t=new Event("addstream");t.stream=e,this.dispatchEvent(t)})})}});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){let e=this;return this._onaddstreampoly||this.addEventListener("track",this._onaddstreampoly=function(t){t.streams.forEach(t=>{if(e._remoteStreams||(e._remoteStreams=[]),e._remoteStreams.indexOf(t)>=0)return;e._remoteStreams.push(t);let n=new Event("addstream");n.stream=t,e.dispatchEvent(n)})}),t.apply(e,arguments)}}}function G(e){if("object"!=typeof e||!e.RTCPeerConnection)return;let t=e.RTCPeerConnection.prototype,n=t.createOffer,r=t.createAnswer,i=t.setLocalDescription,s=t.setRemoteDescription,o=t.addIceCandidate;t.createOffer=function(e,t){let r=arguments.length>=2?arguments[2]:arguments[0],i=n.apply(this,[r]);return t?(i.then(e,t),Promise.resolve()):i},t.createAnswer=function(e,t){let n=arguments.length>=2?arguments[2]:arguments[0],i=r.apply(this,[n]);return t?(i.then(e,t),Promise.resolve()):i};let a=function(e,t,n){let r=i.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r};t.setLocalDescription=a,t.setRemoteDescription=a=function(e,t,n){let r=s.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r},t.addIceCandidate=function(e,t,n){let r=o.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r}}function J(e){let t=e&&e.navigator;if(t.mediaDevices&&t.mediaDevices.getUserMedia){let e=t.mediaDevices,n=e.getUserMedia.bind(e);t.mediaDevices.getUserMedia=e=>n(W(e))}!t.getUserMedia&&t.mediaDevices&&t.mediaDevices.getUserMedia&&(t.getUserMedia=(function(e,n,r){t.mediaDevices.getUserMedia(e).then(n,r)}).bind(t))}function W(e){return e&&void 0!==e.video?Object.assign({},e,{video:function e(t){return _(t)?Object.keys(t).reduce(function(n,r){let i=_(t[r]),s=i?e(t[r]):t[r],o=i&&!Object.keys(s).length;return void 0===s||o?n:Object.assign(n,{[r]:s})},{}):t}(e.video)}):e}function Y(e){if(!e.RTCPeerConnection)return;let t=e.RTCPeerConnection;e.RTCPeerConnection=function(e,n){if(e&&e.iceServers){let t=[];for(let n=0;n<e.iceServers.length;n++){let r=e.iceServers[n];void 0===r.urls&&r.url?(m("RTCIceServer.url","RTCIceServer.urls"),(r=JSON.parse(JSON.stringify(r))).urls=r.url,delete r.url,t.push(r)):t.push(e.iceServers[n])}e.iceServers=t}return new t(e,n)},e.RTCPeerConnection.prototype=t.prototype,"generateCertificate"in t&&Object.defineProperty(e.RTCPeerConnection,"generateCertificate",{get:()=>t.generateCertificate})}function H(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function K(e){let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(e){if(e){void 0!==e.offerToReceiveAudio&&(e.offerToReceiveAudio=!!e.offerToReceiveAudio);let t=this.getTransceivers().find(e=>"audio"===e.receiver.track.kind);!1===e.offerToReceiveAudio&&t?"sendrecv"===t.direction?t.setDirection?t.setDirection("sendonly"):t.direction="sendonly":"recvonly"===t.direction&&(t.setDirection?t.setDirection("inactive"):t.direction="inactive"):!0!==e.offerToReceiveAudio||t||this.addTransceiver("audio",{direction:"recvonly"}),void 0!==e.offerToReceiveVideo&&(e.offerToReceiveVideo=!!e.offerToReceiveVideo);let n=this.getTransceivers().find(e=>"video"===e.receiver.track.kind);!1===e.offerToReceiveVideo&&n?"sendrecv"===n.direction?n.setDirection?n.setDirection("sendonly"):n.direction="sendonly":"recvonly"===n.direction&&(n.setDirection?n.setDirection("inactive"):n.direction="inactive"):!0!==e.offerToReceiveVideo||n||this.addTransceiver("video",{direction:"recvonly"})}return t.apply(this,arguments)}}function X(e){"object"!=typeof e||e.AudioContext||(e.AudioContext=e.webkitAudioContext)}e(z,"shimLocalStreamsAPI",()=>$),e(z,"shimRemoteStreamsAPI",()=>V),e(z,"shimCallbacksAPI",()=>G),e(z,"shimGetUserMedia",()=>J),e(z,"shimConstraints",()=>W),e(z,"shimRTCIceServerUrls",()=>Y),e(z,"shimTrackEventTransceiver",()=>H),e(z,"shimCreateOfferLegacy",()=>K),e(z,"shimAudioContext",()=>X);var Q={};"use strict";e(Q,"shimRTCIceCandidate",()=>ee),e(Q,"shimRTCIceCandidateRelayProtocol",()=>et),e(Q,"shimMaxMessageSize",()=>en),e(Q,"shimSendThrowTypeError",()=>er),e(Q,"shimConnectionState",()=>ei),e(Q,"removeExtmapAllowMixed",()=>es),e(Q,"shimAddIceCandidateNullOrEmpty",()=>eo),e(Q,"shimParameterlessSetLocalDescription",()=>ea);var q={};"use strict";let Z={};function ee(e){if(!e.RTCIceCandidate||e.RTCIceCandidate&&"foundation"in e.RTCIceCandidate.prototype)return;let n=e.RTCIceCandidate;e.RTCIceCandidate=function(e){if("object"==typeof e&&e.candidate&&0===e.candidate.indexOf("a=")&&((e=JSON.parse(JSON.stringify(e))).candidate=e.candidate.substring(2)),e.candidate&&e.candidate.length){let r=new n(e),i=t(q).parseCandidate(e.candidate);for(let e in i)e in r||Object.defineProperty(r,e,{value:i[e]});return r.toJSON=function(){return{candidate:r.candidate,sdpMid:r.sdpMid,sdpMLineIndex:r.sdpMLineIndex,usernameFragment:r.usernameFragment}},r}return new n(e)},e.RTCIceCandidate.prototype=n.prototype,l(e,"icecandidate",t=>(t.candidate&&Object.defineProperty(t,"candidate",{value:new e.RTCIceCandidate(t.candidate),writable:"false"}),t))}function et(e){!e.RTCIceCandidate||e.RTCIceCandidate&&"relayProtocol"in e.RTCIceCandidate.prototype||l(e,"icecandidate",e=>{if(e.candidate){let n=t(q).parseCandidate(e.candidate.candidate);"relay"===n.type&&(e.candidate.relayProtocol=({0:"tls",1:"tcp",2:"udp"})[n.priority>>24])}return e})}function en(e,n){if(!e.RTCPeerConnection)return;"sctp"in e.RTCPeerConnection.prototype||Object.defineProperty(e.RTCPeerConnection.prototype,"sctp",{get(){return void 0===this._sctp?null:this._sctp}});let r=function(e){if(!e||!e.sdp)return!1;let n=t(q).splitSections(e.sdp);return n.shift(),n.some(e=>{let n=t(q).parseMLine(e);return n&&"application"===n.kind&&-1!==n.protocol.indexOf("SCTP")})},i=function(e){let t=e.sdp.match(/mozilla...THIS_IS_SDPARTA-(\d+)/);if(null===t||t.length<2)return -1;let n=parseInt(t[1],10);return n!=n?-1:n},s=function(e){let t=65536;return"firefox"===n.browser&&(t=n.version<57?-1===e?16384:0x7ffffff5:n.version<60?57===n.version?65535:65536:0x7ffffff5),t},o=function(e,r){let i=65536;"firefox"===n.browser&&57===n.version&&(i=65535);let s=t(q).matchPrefix(e.sdp,"a=max-message-size:");return s.length>0?i=parseInt(s[0].substring(19),10):"firefox"===n.browser&&-1!==r&&(i=0x7ffffff5),i},a=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){if(this._sctp=null,"chrome"===n.browser&&n.version>=76){let{sdpSemantics:e}=this.getConfiguration();"plan-b"===e&&Object.defineProperty(this,"sctp",{get(){return void 0===this._sctp?null:this._sctp},enumerable:!0,configurable:!0})}if(r(arguments[0])){let e,t=i(arguments[0]),n=s(t),r=o(arguments[0],t);e=0===n&&0===r?Number.POSITIVE_INFINITY:0===n||0===r?Math.max(n,r):Math.min(n,r);let a={};Object.defineProperty(a,"maxMessageSize",{get:()=>e}),this._sctp=a}return a.apply(this,arguments)}}function er(e){if(!(e.RTCPeerConnection&&"createDataChannel"in e.RTCPeerConnection.prototype))return;function t(e,t){let n=e.send;e.send=function(){let r=arguments[0],i=r.length||r.size||r.byteLength;if("open"===e.readyState&&t.sctp&&i>t.sctp.maxMessageSize)throw TypeError("Message too large (can send a maximum of "+t.sctp.maxMessageSize+" bytes)");return n.apply(e,arguments)}}let n=e.RTCPeerConnection.prototype.createDataChannel;e.RTCPeerConnection.prototype.createDataChannel=function(){let e=n.apply(this,arguments);return t(e,this),e},l(e,"datachannel",e=>(t(e.channel,e.target),e))}function ei(e){if(!e.RTCPeerConnection||"connectionState"in e.RTCPeerConnection.prototype)return;let t=e.RTCPeerConnection.prototype;Object.defineProperty(t,"connectionState",{get(){return({completed:"connected",checking:"connecting"})[this.iceConnectionState]||this.iceConnectionState},enumerable:!0,configurable:!0}),Object.defineProperty(t,"onconnectionstatechange",{get(){return this._onconnectionstatechange||null},set(e){this._onconnectionstatechange&&(this.removeEventListener("connectionstatechange",this._onconnectionstatechange),delete this._onconnectionstatechange),e&&this.addEventListener("connectionstatechange",this._onconnectionstatechange=e)},enumerable:!0,configurable:!0}),["setLocalDescription","setRemoteDescription"].forEach(e=>{let n=t[e];t[e]=function(){return this._connectionstatechangepoly||(this._connectionstatechangepoly=e=>{let t=e.target;if(t._lastConnectionState!==t.connectionState){t._lastConnectionState=t.connectionState;let n=new Event("connectionstatechange",e);t.dispatchEvent(n)}return e},this.addEventListener("iceconnectionstatechange",this._connectionstatechangepoly)),n.apply(this,arguments)}})}function es(e,t){if(!e.RTCPeerConnection||"chrome"===t.browser&&t.version>=71||"safari"===t.browser&&t.version>=605)return;let n=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(t){if(t&&t.sdp&&-1!==t.sdp.indexOf("\na=extmap-allow-mixed")){let n=t.sdp.split("\n").filter(e=>"a=extmap-allow-mixed"!==e.trim()).join("\n");e.RTCSessionDescription&&t instanceof e.RTCSessionDescription?arguments[0]=new e.RTCSessionDescription({type:t.type,sdp:n}):t.sdp=n}return n.apply(this,arguments)}}function eo(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.addIceCandidate;n&&0!==n.length&&(e.RTCPeerConnection.prototype.addIceCandidate=function(){return arguments[0]?("chrome"===t.browser&&t.version<78||"firefox"===t.browser&&t.version<68||"safari"===t.browser)&&arguments[0]&&""===arguments[0].candidate?Promise.resolve():n.apply(this,arguments):(arguments[1]&&arguments[1].apply(null),Promise.resolve())})}function ea(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.setLocalDescription;n&&0!==n.length&&(e.RTCPeerConnection.prototype.setLocalDescription=function(){let e=arguments[0]||{};if("object"!=typeof e||e.type&&e.sdp)return n.apply(this,arguments);if(!(e={type:e.type,sdp:e.sdp}).type)switch(this.signalingState){case"stable":case"have-local-offer":case"have-remote-pranswer":e.type="offer";break;default:e.type="answer"}return e.sdp||"offer"!==e.type&&"answer"!==e.type?n.apply(this,[e]):("offer"===e.type?this.createOffer:this.createAnswer).apply(this).then(e=>n.apply(this,[e]))})}"use strict";Z.generateIdentifier=function(){return Math.random().toString(36).substring(2,12)},Z.localCName=Z.generateIdentifier(),Z.splitLines=function(e){return e.trim().split("\n").map(e=>e.trim())},Z.splitSections=function(e){return e.split("\nm=").map((e,t)=>(t>0?"m="+e:e).trim()+"\r\n")},Z.getDescription=function(e){let t=Z.splitSections(e);return t&&t[0]},Z.getMediaSections=function(e){let t=Z.splitSections(e);return t.shift(),t},Z.matchPrefix=function(e,t){return Z.splitLines(e).filter(e=>0===e.indexOf(t))},Z.parseCandidate=function(e){let t,n={foundation:(t=0===e.indexOf("a=candidate:")?e.substring(12).split(" "):e.substring(10).split(" "))[0],component:{1:"rtp",2:"rtcp"}[t[1]]||t[1],protocol:t[2].toLowerCase(),priority:parseInt(t[3],10),ip:t[4],address:t[4],port:parseInt(t[5],10),type:t[7]};for(let e=8;e<t.length;e+=2)switch(t[e]){case"raddr":n.relatedAddress=t[e+1];break;case"rport":n.relatedPort=parseInt(t[e+1],10);break;case"tcptype":n.tcpType=t[e+1];break;case"ufrag":n.ufrag=t[e+1],n.usernameFragment=t[e+1];break;default:void 0===n[t[e]]&&(n[t[e]]=t[e+1])}return n},Z.writeCandidate=function(e){let t=[];t.push(e.foundation);let n=e.component;"rtp"===n?t.push(1):"rtcp"===n?t.push(2):t.push(n),t.push(e.protocol.toUpperCase()),t.push(e.priority),t.push(e.address||e.ip),t.push(e.port);let r=e.type;return t.push("typ"),t.push(r),"host"!==r&&e.relatedAddress&&e.relatedPort&&(t.push("raddr"),t.push(e.relatedAddress),t.push("rport"),t.push(e.relatedPort)),e.tcpType&&"tcp"===e.protocol.toLowerCase()&&(t.push("tcptype"),t.push(e.tcpType)),(e.usernameFragment||e.ufrag)&&(t.push("ufrag"),t.push(e.usernameFragment||e.ufrag)),"candidate:"+t.join(" ")},Z.parseIceOptions=function(e){return e.substring(14).split(" ")},Z.parseRtpMap=function(e){let t=e.substring(9).split(" "),n={payloadType:parseInt(t.shift(),10)};return n.name=(t=t[0].split("/"))[0],n.clockRate=parseInt(t[1],10),n.channels=3===t.length?parseInt(t[2],10):1,n.numChannels=n.channels,n},Z.writeRtpMap=function(e){let t=e.payloadType;void 0!==e.preferredPayloadType&&(t=e.preferredPayloadType);let n=e.channels||e.numChannels||1;return"a=rtpmap:"+t+" "+e.name+"/"+e.clockRate+(1!==n?"/"+n:"")+"\r\n"},Z.parseExtmap=function(e){let t=e.substring(9).split(" ");return{id:parseInt(t[0],10),direction:t[0].indexOf("/")>0?t[0].split("/")[1]:"sendrecv",uri:t[1],attributes:t.slice(2).join(" ")}},Z.writeExtmap=function(e){return"a=extmap:"+(e.id||e.preferredId)+(e.direction&&"sendrecv"!==e.direction?"/"+e.direction:"")+" "+e.uri+(e.attributes?" "+e.attributes:"")+"\r\n"},Z.parseFmtp=function(e){let t,n={},r=e.substring(e.indexOf(" ")+1).split(";");for(let e=0;e<r.length;e++)n[(t=r[e].trim().split("="))[0].trim()]=t[1];return n},Z.writeFmtp=function(e){let t="",n=e.payloadType;if(void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.parameters&&Object.keys(e.parameters).length){let r=[];Object.keys(e.parameters).forEach(t=>{void 0!==e.parameters[t]?r.push(t+"="+e.parameters[t]):r.push(t)}),t+="a=fmtp:"+n+" "+r.join(";")+"\r\n"}return t},Z.parseRtcpFb=function(e){let t=e.substring(e.indexOf(" ")+1).split(" ");return{type:t.shift(),parameter:t.join(" ")}},Z.writeRtcpFb=function(e){let t="",n=e.payloadType;return void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.rtcpFeedback&&e.rtcpFeedback.length&&e.rtcpFeedback.forEach(e=>{t+="a=rtcp-fb:"+n+" "+e.type+(e.parameter&&e.parameter.length?" "+e.parameter:"")+"\r\n"}),t},Z.parseSsrcMedia=function(e){let t=e.indexOf(" "),n={ssrc:parseInt(e.substring(7,t),10)},r=e.indexOf(":",t);return r>-1?(n.attribute=e.substring(t+1,r),n.value=e.substring(r+1)):n.attribute=e.substring(t+1),n},Z.parseSsrcGroup=function(e){let t=e.substring(13).split(" ");return{semantics:t.shift(),ssrcs:t.map(e=>parseInt(e,10))}},Z.getMid=function(e){let t=Z.matchPrefix(e,"a=mid:")[0];if(t)return t.substring(6)},Z.parseFingerprint=function(e){let t=e.substring(14).split(" ");return{algorithm:t[0].toLowerCase(),value:t[1].toUpperCase()}},Z.getDtlsParameters=function(e,t){return{role:"auto",fingerprints:Z.matchPrefix(e+t,"a=fingerprint:").map(Z.parseFingerprint)}},Z.writeDtlsParameters=function(e,t){let n="a=setup:"+t+"\r\n";return e.fingerprints.forEach(e=>{n+="a=fingerprint:"+e.algorithm+" "+e.value+"\r\n"}),n},Z.parseCryptoLine=function(e){let t=e.substring(9).split(" ");return{tag:parseInt(t[0],10),cryptoSuite:t[1],keyParams:t[2],sessionParams:t.slice(3)}},Z.writeCryptoLine=function(e){return"a=crypto:"+e.tag+" "+e.cryptoSuite+" "+("object"==typeof e.keyParams?Z.writeCryptoKeyParams(e.keyParams):e.keyParams)+(e.sessionParams?" "+e.sessionParams.join(" "):"")+"\r\n"},Z.parseCryptoKeyParams=function(e){if(0!==e.indexOf("inline:"))return null;let t=e.substring(7).split("|");return{keyMethod:"inline",keySalt:t[0],lifeTime:t[1],mkiValue:t[2]?t[2].split(":")[0]:void 0,mkiLength:t[2]?t[2].split(":")[1]:void 0}},Z.writeCryptoKeyParams=function(e){return e.keyMethod+":"+e.keySalt+(e.lifeTime?"|"+e.lifeTime:"")+(e.mkiValue&&e.mkiLength?"|"+e.mkiValue+":"+e.mkiLength:"")},Z.getCryptoParameters=function(e,t){return Z.matchPrefix(e+t,"a=crypto:").map(Z.parseCryptoLine)},Z.getIceParameters=function(e,t){let n=Z.matchPrefix(e+t,"a=ice-ufrag:")[0],r=Z.matchPrefix(e+t,"a=ice-pwd:")[0];return n&&r?{usernameFragment:n.substring(12),password:r.substring(10)}:null},Z.writeIceParameters=function(e){let t="a=ice-ufrag:"+e.usernameFragment+"\r\na=ice-pwd:"+e.password+"\r\n";return e.iceLite&&(t+="a=ice-lite\r\n"),t},Z.parseRtpParameters=function(e){let t={codecs:[],headerExtensions:[],fecMechanisms:[],rtcp:[]},n=Z.splitLines(e)[0].split(" ");t.profile=n[2];for(let r=3;r<n.length;r++){let i=n[r],s=Z.matchPrefix(e,"a=rtpmap:"+i+" ")[0];if(s){let n=Z.parseRtpMap(s),r=Z.matchPrefix(e,"a=fmtp:"+i+" ");switch(n.parameters=r.length?Z.parseFmtp(r[0]):{},n.rtcpFeedback=Z.matchPrefix(e,"a=rtcp-fb:"+i+" ").map(Z.parseRtcpFb),t.codecs.push(n),n.name.toUpperCase()){case"RED":case"ULPFEC":t.fecMechanisms.push(n.name.toUpperCase())}}}Z.matchPrefix(e,"a=extmap:").forEach(e=>{t.headerExtensions.push(Z.parseExtmap(e))});let r=Z.matchPrefix(e,"a=rtcp-fb:* ").map(Z.parseRtcpFb);return t.codecs.forEach(e=>{r.forEach(t=>{e.rtcpFeedback.find(e=>e.type===t.type&&e.parameter===t.parameter)||e.rtcpFeedback.push(t)})}),t},Z.writeRtpDescription=function(e,t){let n="";n+="m="+e+" ",n+=t.codecs.length>0?"9":"0",n+=" "+(t.profile||"UDP/TLS/RTP/SAVPF")+" ",n+=t.codecs.map(e=>void 0!==e.preferredPayloadType?e.preferredPayloadType:e.payloadType).join(" ")+"\r\n",n+="c=IN IP4 0.0.0.0\r\n",n+="a=rtcp:9 IN IP4 0.0.0.0\r\n",t.codecs.forEach(e=>{n+=Z.writeRtpMap(e),n+=Z.writeFmtp(e),n+=Z.writeRtcpFb(e)});let r=0;return t.codecs.forEach(e=>{e.maxptime>r&&(r=e.maxptime)}),r>0&&(n+="a=maxptime:"+r+"\r\n"),t.headerExtensions&&t.headerExtensions.forEach(e=>{n+=Z.writeExtmap(e)}),n},Z.parseRtpEncodingParameters=function(e){let t,n=[],r=Z.parseRtpParameters(e),i=-1!==r.fecMechanisms.indexOf("RED"),s=-1!==r.fecMechanisms.indexOf("ULPFEC"),o=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute),a=o.length>0&&o[0].ssrc,c=Z.matchPrefix(e,"a=ssrc-group:FID").map(e=>e.substring(17).split(" ").map(e=>parseInt(e,10)));c.length>0&&c[0].length>1&&c[0][0]===a&&(t=c[0][1]),r.codecs.forEach(e=>{if("RTX"===e.name.toUpperCase()&&e.parameters.apt){let r={ssrc:a,codecPayloadType:parseInt(e.parameters.apt,10)};a&&t&&(r.rtx={ssrc:t}),n.push(r),i&&((r=JSON.parse(JSON.stringify(r))).fec={ssrc:a,mechanism:s?"red+ulpfec":"red"},n.push(r))}}),0===n.length&&a&&n.push({ssrc:a});let p=Z.matchPrefix(e,"b=");return p.length&&(p=0===p[0].indexOf("b=TIAS:")?parseInt(p[0].substring(7),10):0===p[0].indexOf("b=AS:")?950*parseInt(p[0].substring(5),10)-16e3:void 0,n.forEach(e=>{e.maxBitrate=p})),n},Z.parseRtcpParameters=function(e){let t={},n=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute)[0];n&&(t.cname=n.value,t.ssrc=n.ssrc);let r=Z.matchPrefix(e,"a=rtcp-rsize");return t.reducedSize=r.length>0,t.compound=0===r.length,t.mux=Z.matchPrefix(e,"a=rtcp-mux").length>0,t},Z.writeRtcpParameters=function(e){let t="";return e.reducedSize&&(t+="a=rtcp-rsize\r\n"),e.mux&&(t+="a=rtcp-mux\r\n"),void 0!==e.ssrc&&e.cname&&(t+="a=ssrc:"+e.ssrc+" cname:"+e.cname+"\r\n"),t},Z.parseMsid=function(e){let t,n=Z.matchPrefix(e,"a=msid:");if(1===n.length)return{stream:(t=n[0].substring(7).split(" "))[0],track:t[1]};let r=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"msid"===e.attribute);if(r.length>0)return{stream:(t=r[0].value.split(" "))[0],track:t[1]}},Z.parseSctpDescription=function(e){let t,n=Z.parseMLine(e),r=Z.matchPrefix(e,"a=max-message-size:");r.length>0&&(t=parseInt(r[0].substring(19),10)),isNaN(t)&&(t=65536);let i=Z.matchPrefix(e,"a=sctp-port:");if(i.length>0)return{port:parseInt(i[0].substring(12),10),protocol:n.fmt,maxMessageSize:t};let s=Z.matchPrefix(e,"a=sctpmap:");if(s.length>0){let e=s[0].substring(10).split(" ");return{port:parseInt(e[0],10),protocol:e[1],maxMessageSize:t}}},Z.writeSctpDescription=function(e,t){let n=[];return n="DTLS/SCTP"!==e.protocol?["m="+e.kind+" 9 "+e.protocol+" "+t.protocol+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctp-port:"+t.port+"\r\n"]:["m="+e.kind+" 9 "+e.protocol+" "+t.port+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctpmap:"+t.port+" "+t.protocol+" 65535\r\n"],void 0!==t.maxMessageSize&&n.push("a=max-message-size:"+t.maxMessageSize+"\r\n"),n.join("")},Z.generateSessionId=function(){return Math.random().toString().substr(2,22)},Z.writeSessionBoilerplate=function(e,t,n){return"v=0\r\no="+(n||"thisisadapterortc")+" "+(e||Z.generateSessionId())+" "+(void 0!==t?t:2)+" IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"},Z.getDirection=function(e,t){let n=Z.splitLines(e);for(let e=0;e<n.length;e++)switch(n[e]){case"a=sendrecv":case"a=sendonly":case"a=recvonly":case"a=inactive":return n[e].substring(2)}return t?Z.getDirection(t):"sendrecv"},Z.getKind=function(e){return Z.splitLines(e)[0].split(" ")[0].substring(2)},Z.isRejected=function(e){return"0"===e.split(" ",2)[1]},Z.parseMLine=function(e){let t=Z.splitLines(e)[0].substring(2).split(" ");return{kind:t[0],port:parseInt(t[1],10),protocol:t[2],fmt:t.slice(3).join(" ")}},Z.parseOLine=function(e){let t=Z.matchPrefix(e,"o=")[0].substring(2).split(" ");return{username:t[0],sessionId:t[1],sessionVersion:parseInt(t[2],10),netType:t[3],addressType:t[4],address:t[5]}},Z.isValidSDP=function(e){if("string"!=typeof e||0===e.length)return!1;let t=Z.splitLines(e);for(let e=0;e<t.length;e++)if(t[e].length<2||"="!==t[e].charAt(1))return!1;return!0},q=Z;let ec=function({window:e}={},t={shimChrome:!0,shimFirefox:!0,shimSafari:!0}){let n=function(e){let t={browser:null,version:null};if(void 0===e||!e.navigator||!e.navigator.userAgent)return t.browser="Not a browser.",t;let{navigator:n}=e;if(n.userAgentData&&n.userAgentData.brands){let e=n.userAgentData.brands.find(e=>"Chromium"===e.brand);if(e)return{browser:"chrome",version:parseInt(e.version,10)}}return n.mozGetUserMedia?(t.browser="firefox",t.version=d(n.userAgent,/Firefox\/(\d+)\./,1)):n.webkitGetUserMedia||!1===e.isSecureContext&&e.webkitRTCPeerConnection?(t.browser="chrome",t.version=d(n.userAgent,/Chrom(e|ium)\/(\d+)\./,2)):e.RTCPeerConnection&&n.userAgent.match(/AppleWebKit\/(\d+)\./)?(t.browser="safari",t.version=d(n.userAgent,/AppleWebKit\/(\d+)\./,1),t.supportsUnifiedPlan=e.RTCRtpTransceiver&&"currentDirection"in e.RTCRtpTransceiver.prototype):t.browser="Not a supported browser.",t}(e),r={browserDetails:n,commonShim:Q,extractVersion:d,disableLog:h,disableWarnings:u,sdp:q};switch(n.browser){case"chrome":if(!y||!y.shimPeerConnection||!t.shimChrome){f("Chrome shim is not included in this adapter release.");break}if(null===n.version){f("Chrome shim can not determine version, not shimming.");break}f("adapter.js shimming chrome."),r.browserShim=y,eo(e,n),ea(e,n),y.shimGetUserMedia(e,n),y.shimMediaStream(e,n),y.shimPeerConnection(e,n),y.shimOnTrack(e,n),y.shimAddTrackRemoveTrack(e,n),y.shimGetSendersWithDtmf(e,n),y.shimSenderReceiverGetStats(e,n),y.fixNegotiationNeeded(e,n),ee(e,n),et(e,n),ei(e,n),en(e,n),er(e,n),es(e,n);break;case"firefox":if(!E||!E.shimPeerConnection||!t.shimFirefox){f("Firefox shim is not included in this adapter release.");break}f("adapter.js shimming firefox."),r.browserShim=E,eo(e,n),ea(e,n),E.shimGetUserMedia(e,n),E.shimPeerConnection(e,n),E.shimOnTrack(e,n),E.shimRemoveStream(e,n),E.shimSenderGetStats(e,n),E.shimReceiverGetStats(e,n),E.shimRTCDataChannel(e,n),E.shimAddTransceiver(e,n),E.shimGetParameters(e,n),E.shimCreateOffer(e,n),E.shimCreateAnswer(e,n),ee(e,n),ei(e,n),en(e,n),er(e,n);break;case"safari":if(!z||!t.shimSafari){f("Safari shim is not included in this adapter release.");break}f("adapter.js shimming safari."),r.browserShim=z,eo(e,n),ea(e,n),z.shimRTCIceServerUrls(e,n),z.shimCreateOfferLegacy(e,n),z.shimCallbacksAPI(e,n),z.shimLocalStreamsAPI(e,n),z.shimRemoteStreamsAPI(e,n),z.shimTrackEventTransceiver(e,n),z.shimGetUserMedia(e,n),z.shimAudioContext(e,n),ee(e,n),et(e,n),en(e,n),er(e,n),es(e,n);break;default:f("Unsupported browser!")}return r}({window:"undefined"==typeof window?void 0:window}),ep=ec.default||ec,ed=new class{isWebRTCSupported(){return"undefined"!=typeof RTCPeerConnection}isBrowserSupported(){let e=this.getBrowser(),t=this.getVersion();return!!this.supportedBrowsers.includes(e)&&("chrome"===e?t>=this.minChromeVersion:"firefox"===e?t>=this.minFirefoxVersion:"safari"===e&&!this.isIOS&&t>=this.minSafariVersion)}getBrowser(){return ep.browserDetails.browser}getVersion(){return ep.browserDetails.version||0}isUnifiedPlanSupported(){let e,t=this.getBrowser(),n=ep.browserDetails.version||0;if("chrome"===t&&n<this.minChromeVersion)return!1;if("firefox"===t&&n>=this.minFirefoxVersion)return!0;if(!window.RTCRtpTransceiver||!("currentDirection"in RTCRtpTransceiver.prototype))return!1;let r=!1;try{(e=new RTCPeerConnection).addTransceiver("audio"),r=!0}catch(e){}finally{e&&e.close()}return r}toString(){return`Supports:
     browser:${this.getBrowser()}
@@ -2487,6 +2489,7 @@ canvas.addEventListener('mousedown', e => {
 addEventListener('mouseup', () => { dragLook = false; });
 $('game').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { settleLook(); $('lockHint').hidden = TOUCH || locked() || mode !== 'game'; });
+document.addEventListener('pointerlockerror', () => { if (!TOUCH) $('lockHint').textContent = 'Hold the mouse button and move to look, or use the arrow keys'; });      // a frame that will not hand over the mouse
 
 $('game').addEventListener('touchstart', e => {
   e.preventDefault();
@@ -2587,7 +2590,7 @@ function startGame(mp) {
   // The others each walk one of the statues; any statue nobody is walking is left to the computer.
   G.mp = mp && mp.role ? Object.assign({ sendAt: 0, visAt: 0 }, mp) : null;
   const statue = !!(G.mp && G.mp.role === 'statue');
-  if (G.mp) for (const id in G.mp.slots) { const a = G.angels[G.mp.slots[id]]; a.human = +id; a.awake = true; }
+  if (G.mp) for (const id in G.mp.slots) { const a = G.angels[G.mp.slots[id]]; a.human = id; a.awake = true; }
   // Statues that are not in this round at all (the host asked for fewer computer statues): never drawn, never woken, and
   // stood far off the map, out of everything's way. Every machine marks the same ones, from the start message.
   if (G.mp) for (const i of (G.mp.out || [])) { const a = G.angels[i]; a.gone = true; a.hidden = true; a.x = -400 - i * 5; a.z = -400; a.wakeAt = Infinity; a.wakeNear = 0; }
@@ -2619,7 +2622,7 @@ function startGame(mp) {
   if (TOUCH) { $('pads').hidden = false; setTimeout(() => { $('pads').style.opacity = 0; }, 4500); }
   if (statue) say('Find the torchlight. Stay out of it.', 7);
   else say(G.mp ? 'You are the survivor. Some of the statues are your friends.' : 'Follow the hum to the fuse. Keep your torch on anything made of stone.', 7);
-  requestAnimationFrame(statue ? tickStatue : tick);
+  G.raf = requestAnimationFrame(statue ? tickStatue : tick);
 }
 
 function toggleTorch() {
@@ -3034,7 +3037,7 @@ function beginHush(e, line) {
 
 function tick(now) {
   if (!G || G.over) return;
-  if (ctx.state !== 'running') { G.last = 0; requestAnimationFrame(tick); return; }
+  if (ctx.state !== 'running') { G.last = 0; G.raf = requestAnimationFrame(tick); return; }
   const dt = G.last ? Math.min(0.1, (now - G.last) / 1000) : 0.016;
   G.last = now; G.frames = (G.frames || 0) + 1;
   const e = ctx.currentTime - G.t0;
@@ -3067,8 +3070,8 @@ function tick(now) {
   }
 
   if (G.mp) mpSendState(e);
-  render(e, G.beam * G.fade);
-  requestAnimationFrame(tick);
+  if (!document.hidden) render(e, G.beam * G.fade);
+  G.raf = requestAnimationFrame(tick);
 }
 
 // Points for getting out quickly and for keeping your distance, with part marks for the jobs done.
@@ -3105,7 +3108,7 @@ function finish(e) {
     const o = { t: 'over', to: 'all', won: G.won, cause: G.cause, by: G.by, death: G.death, dby: G.deathBy, score: score().total,
       pts: G.angels.map(a => a.human !== undefined ? [r2(a.seenT || 0), r2(a.nearT || 0), Math.hypot(a.x - P.x, a.z - P.z) < 8 ? 1 : 0] : null) };
     netSend(o);
-    if (NET.role === 'host') matchOver(o);
+    matchOver(o);                    // every machine keeps the score; the host's also sets up the next round
   }
 }
 function win(e) {
@@ -3634,9 +3637,18 @@ function playDeath(k, done, who) {        // who: which of the five statues did 
 // Players' browsers connect straight to each other (WebRTC, through the PeerJS library in the script above). The only outside
 // help is a free public meeting point, where a host's four-digit code is looked up. The host's browser is the hub: every other
 // player connects to it and to nobody else. So far this is the lobby only; the game itself does not use it yet.
-const NS = 'k7q2vx-room-';         // keeps our codes apart from everybody else's on the meeting point
-const MAX_PLAYERS = 6;             // a survivor and five statues
-const NET = { role: null, peer: null, code: '', me: '', myId: 0, conns: [], roster: [], host: null, pingT: 0, nextId: 0, kicked: '', round: 0, game: null };
+const NS = 'k7q2vx-room-';         // keeps our codes apart from everybody else's, on the meeting point and in the Arcade
+const MAX_PLAYERS = 6;             // a survivor and five statues: anyone else in the room waits for a seat
+// Two ways of passing messages between the players, behind the same few calls (netAll, netTo, netGot, netRoster):
+//  - In the Arcade (window.Arcade, from /_arcade/arcade.js) its own room does it. Every player can reach every other, the
+//    Arcade says who the host is (whoever has been in the room longest), and the host can change in the middle of a game.
+//  - Anywhere else, browsers connect straight to each other with PeerJS: one player hosts, the rest connect to them, and
+//    the host passes on whatever is meant for somebody else. There the host never changes: if it goes, the game is over.
+// The host keeps the list of players, runs the match (turns, picks, scores) and says when a round starts. The survivor's
+// machine runs the round itself. Every machine keeps a copy of where the match stands, so a new host can carry on.
+const NET = { role: null, via: null, code: '', me: '', myId: '', hostId: '', roster: [], looks: {}, kinds: {}, bots: undefined, waiting: 0, note: '', match: null, game: null,
+  room: null, stale: false, knock: 0, peer: null, host: null, conns: [], pingT: 0, nextId: 0, kicked: '' };
+const inArcade = () => !!(window.Arcade && typeof window.Arcade.join === 'function');
 const mpSay = s => { $('mpMsg').textContent = s || ''; };
 const netName = () => {
   const n = $('mpName').value.trim().slice(0, 12) || 'Player';
@@ -3646,13 +3658,142 @@ const netName = () => {
 const netWhy = err => /network|server-error|socket/.test(err.type) ? 'Could not reach the meeting point. Check your internet connection.'
   : err.type === 'browser-incompatible' ? 'This browser cannot do multiplayer.' : 'Something went wrong (' + err.type + ').';
 function netClose() {
-  clearInterval(NET.pingT); NET.pingT = 0; clearInterval(pickTimer);
-  if (NET.match) { clearInterval(NET.match.timer); clearTimeout(NET.match.timer); NET.match = null; }
-  const p = NET.peer;
+  clearInterval(NET.pingT); clearInterval(NET.knock); clearInterval(pickTimer);
+  if (NET.match) { clearInterval(NET.match.timer); clearTimeout(NET.match.timer); }
+  const p = NET.peer, r = NET.room;
   netNote('');
-  NET.peer = null; NET.role = null; NET.host = null; NET.conns = []; NET.roster = []; NET.nextId = 0; NET.kicked = ''; NET.round = 0; NET.game = null;
+  Object.assign(NET, { role: null, via: null, myId: '', hostId: '', roster: [], looks: {}, kinds: {}, bots: undefined, waiting: 0, match: null, game: null, room: null, knock: 0, peer: null, host: null, conns: [], pingT: 0, nextId: 0, kicked: '' });
   if (p) { try { p.destroy(); } catch (e) { /* ignore */ } }
+  // The Arcade may or may not offer a way out of a room. If it does not, the page has to be loaded again to leave one.
+  if (r) { try { if (typeof r.leave === 'function') r.leave(); else if (typeof r.close === 'function') r.close(); else NET.stale = true; } catch (e) { NET.stale = true; } }
 }
+const netLeave = () => { netClose(); if (NET.stale) { location.reload(); return true; } return false; };
+
+// ---- sending. The Arcade allows each player twenty messages a second: positions go fifteen times a second and are simply
+// skipped if the count is ever over, and anything else waits its turn.
+const sentAt = [];
+const arcPlayer = id => { const r = NET.room; return r && (r.players || []).find(p => String(p.id) === id); };
+function netRaw(d, to) {
+  if (NET.via === 'arcade') {
+    const now = performance.now(), room = NET.room;
+    while (sentAt.length && now - sentAt[0] > 1000) sentAt.shift();
+    if (sentAt.length >= 18) { if (d.t !== 's' && d.t !== 'm') setTimeout(() => { if (NET.room === room) netRaw(d, to); }, 90); return; }
+    sentAt.push(now);
+    try { if (to === undefined) room.send(d); else { const p = arcPlayer(to); if (p) room.send(d, p); } } catch (e) { /* ignore */ }
+  } else if (NET.role === 'host') {
+    const env = { _: 'from', from: NET.myId, d };
+    NET.conns.forEach(c => { if (to === undefined || c.id === to) { try { c.conn.send(env); } catch (e) { /* ignore */ } } });
+  } else if (NET.host) { try { NET.host.send({ _: 'to', to: to === undefined ? '*' : to, d }); } catch (e) { /* ignore */ } }
+}
+const netAll = d => netRaw(d);                                             // everybody else
+const netTo = (id, d) => { if (id === NET.myId) netGot(d, NET.myId); else if (id) netRaw(d, id); };      // one player
+const netHello = () => { if (NET.role === 'client' && NET.hostId) netTo(NET.hostId, { t: 'hello', name: NET.me, look: LOOK, kind: KIND }); };
+function netSend(d) {              // a round's traffic. to: 'all' is everyone but me, 'sv' is whoever is the survivor
+  if (d.to === 'sv') { if (NET.game) netTo(NET.game.sv, d); } else netAll(d);
+}
+
+// ---- who is in. Everyone connected, the host first; the first six have a seat (a survivor and five statues).
+function netMembers() {
+  if (NET.via === 'arcade') {
+    const r = NET.room, list = (r.players || []).slice();
+    if (r.me && !list.some(p => p.id === r.me.id)) list.push(r.me);
+    return list.map(p => ({ id: String(p.id), name: String(p.name || 'Player').slice(0, 14), user: p.user === undefined || p.user === null ? undefined : String(p.user) }))
+      .sort((a, b) => (b.id === NET.hostId) - (a.id === NET.hostId));
+  }
+  return [{ id: NET.myId, name: NET.me }].concat(NET.conns.map(c => ({ id: c.id, name: c.name, ping: c.ping })));
+}
+function netRoster() {             // host only: the list of who is in, sent to everyone whenever it changes
+  if (NET.role !== 'host') return;
+  const all = netMembers(), seated = all.slice(0, MAX_PLAYERS);
+  NET.waiting = all.length - seated.length;
+  NET.roster = seated.map(p => ({ id: p.id, name: p.name, user: p.user, ping: p.ping || 0, host: p.id === NET.myId,
+    look: p.id === NET.myId ? LOOK : cleanLook(NET.looks[p.id]), kind: p.id === NET.myId ? KIND : NET.kinds[p.id] || 'husk' }));
+  netAll({ t: 'roster', list: NET.roster, bots: BOTS, waiting: NET.waiting });
+  drawLobby(); mpRosterChanged();
+}
+function memberLeft(id) {          // host only: this player has gone
+  delete NET.looks[id]; delete NET.kinds[id];
+  const m = NET.match, wasSv = !!(m && m.phase === 'round' && m.sv === id);
+  netRoster();
+  if (wasSv) svLeft();                                                     // the survivor has gone: the round is over
+  else if (m && m.phase === 'pick') matchPick();                           // someone left during the pick: begin it again without them
+}
+function svLeft() { const o = { t: 'over', cause: 'left' }; netAll(o); mpOver(o); matchOver(o); }
+function hostTakeOver() {          // Arcade only: the host has gone and I have been here longest. Carry on from what I was last told
+  if (NET.bots !== undefined) BOTS = clamp(NET.bots, 0, 5);
+  NET.roster.forEach(r => { NET.looks[r.id] = r.look; NET.kinds[r.id] = r.kind; });
+  netRoster();
+  const m = NET.match;
+  if (!m) return;
+  clearInterval(m.timer); clearTimeout(m.timer);
+  if (m.phase === 'pick') matchPick();
+  else if (m.phase === 'between') m.timer = setTimeout(matchPick, 4000);
+  else if (m.phase === 'round' && !NET.roster.some(r => r.id === m.sv)) svLeft();
+}
+
+// ---- receiving: from is the id of the player who sent it
+function netGot(d, from) {
+  if (!d || typeof d !== 'object') return;
+  const host = NET.role === 'host', fromHost = from === NET.hostId || !!(NET.room && NET.room.host && String(NET.room.host.id) === from);
+  if (d.t === 'hello' || d.t === 'look') {                                 // what somebody is called and wears
+    if (!host || from === NET.myId) return;
+    const c = NET.conns.find(x => x.id === from);
+    if (c && d.t === 'hello') c.name = String(d.name || 'Player').slice(0, 12);
+    NET.looks[from] = cleanLook(d.look); NET.kinds[from] = KINDS.some(k => k[0] === d.kind) ? d.kind : 'husk';
+    netRoster();
+    if (d.t === 'hello') {                                                 // and somebody new is told how things stand
+      matchSeats();
+      netTo(from, { t: 'sync', match: NET.match ? matchState() : null, game: NET.game });
+      if (NET.match && NET.match.phase === 'pick') matchTell();            // joined while a pick is open: they choose with the rest
+    }
+  }
+  else if (d.t === 'roster') {     // who is in: only the join screen gives way to the lobby for it
+    if (!fromHost || host) return;
+    clearInterval(NET.knock); NET.knock = 0;
+    NET.roster = Array.isArray(d.list) ? d.list : []; NET.bots = d.bots; NET.waiting = d.waiting || 0;
+    if (mode === 'lobby') drawLobby(); else if (mode === 'multi') showLobby();
+    mpRosterChanged();
+  }
+  else if (d.t === 'sync') { if (fromHost && !host) { matchAdopt(d.match); if (!NET.game && d.game) NET.game = d.game; if (mode === 'lobby') drawLobby(); } }
+  else if (d.t === 'pick') { if (fromHost && !host) { matchAdopt(d); NET.game = null; gotPick(d); } }
+  else if (d.t === 'choose') { if (host) matchChoose(from, d.kind); }
+  else if (d.t === 'start') { if (fromHost && !host) { if (NET.match) { NET.match.phase = 'round'; if (d.last) NET.match.last = d.last; } mpBegin(d); } }
+  else if (d.t === 'final') { if (fromHost && !host) { NET.match = null; NET.game = null; showBoard(d); } }
+  else if (d.t === 'over') { if (NET.game && (from === NET.game.sv || fromHost)) { mpOver(d); matchOver(d); } }
+  else mpGot(d, from);
+}
+
+// ---- the Arcade's room
+function arcJoin(code) {           // a room of our own if there is a code; without one, the room everybody playing this game shares
+  if (NET.room) return;
+  netClose();
+  let room;
+  try { room = code ? window.Arcade.join(NS + code) : window.Arcade.join(); } catch (e) { mpSay('The Arcade would not open a room.'); return; }
+  NET.room = room; NET.via = 'arcade'; NET.code = code || ''; NET.role = 'client';
+  mpSay(code ? 'Joining game ' + code + '…' : 'Joining the room…');
+  const live = () => NET.room === room;
+  const sync = () => {             // the Arcade keeps these up to date; read them again whenever something happens
+    const was = NET.role;
+    NET.myId = String(room.me.id); NET.me = String(room.me.name || 'Player').slice(0, 14);
+    NET.hostId = room.host ? String(room.host.id) : NET.myId; NET.role = room.isHost ? 'host' : 'client';
+    return was;
+  };
+  const giveUp = setTimeout(() => { if (live() && !NET.myId) { NET.room = null; NET.via = null; NET.role = null; NET.stale = true; mpSay('The Arcade did not answer. Reload the page and try again.'); } }, 15000);
+  const asked = () => {            // tell the host who I am, and again until it answers
+    netHello(); mpSay('Connected. Waiting to be let in…');
+    clearInterval(NET.knock); let tries = 0;
+    NET.knock = setInterval(() => { if (!live() || mode !== 'multi' || NET.role !== 'client') { clearInterval(NET.knock); return; } if (++tries > 6) { clearInterval(NET.knock); mpSay('The host’s game is not answering. Ask them to reload their page.'); } else netHello(); }, 2500);
+  };
+  const opened = () => { if (!live() || NET.myId) return; clearTimeout(giveUp); sync(); if (NET.role === 'host') { netRoster(); showLobby(); } else asked(); };
+  room.on('open', opened);
+  setTimeout(() => { if (live() && !NET.myId && room.me && room.host) opened(); }, 1200);      // in case it was open before anyone was listening
+  room.on('join', () => { if (live() && NET.myId && NET.role === 'host') netRoster(); });      // they say hello next, and are told how things stand then
+  room.on('leave', p => { if (!live() || !NET.myId) return; const was = sync(); if (NET.role === 'host' && was !== 'host') hostTakeOver(); if (NET.role === 'host' && p && String(p.id) !== NET.myId) memberLeft(String(p.id)); });
+  room.on('host', () => { if (!live() || !NET.myId) return; const was = sync(); if (NET.role === 'host' && was !== 'host') hostTakeOver(); else if (NET.role === 'client') netHello(); drawLobby(); });
+  room.on('message', (d, from) => { const id = from && typeof from === 'object' ? from.id : from; if (live() && NET.myId && id !== undefined && id !== null && String(id) !== NET.myId) netGot(d, String(id)); });
+}
+
+// ---- PeerJS, outside the Arcade.
 // How two browsers find a way to each other. STUN servers tell each browser what its address looks like from outside; that
 // is enough when both routers allow a direct link. The relay (TURN) servers that the PeerJS library used to fall back on no
 // longer exist (their names do not resolve, checked 2026-12-07), and no free one was found that works without an account,
@@ -3671,7 +3812,7 @@ function netHost(tries) {
   netClose();
   if (!window.Peer) { mpSay('This browser cannot do multiplayer.'); return; }
   const code = String(1000 + Math.floor(Math.random() * 9000)), peer = new Peer(NS + code, { config: ICE });
-  NET.peer = peer; NET.role = 'host'; NET.code = code; NET.me = netName();
+  NET.peer = peer; NET.via = 'peer'; NET.role = 'host'; NET.code = code; NET.me = netName(); NET.myId = '0'; NET.hostId = '0';
   mpSay('Opening a game…');
   peer.on('open', () => { netNote(''); if (NET.pingT) return; netRoster(); showLobby(); NET.pingT = setInterval(netPing, 2000); });      // 'open' comes again when the link to the meeting point is renewed
   peer.on('connection', netAccept);
@@ -3695,21 +3836,23 @@ function netAccept(conn) {
   }, 20000);
   conn.on('open', () => {
     clearTimeout(slow); netNote('');
-    if (NET.conns.length >= MAX_PLAYERS - 1 && !NET.conns.some(x => x.conn.peer === conn.peer)) { conn.send({ t: 'full' }); setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400); return; }
+    if (NET.conns.length >= 15 && !NET.conns.some(x => x.conn.peer === conn.peer)) { conn.send({ _: 'full' }); setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400); return; }
     // The same browser connecting a second time (its link to the meeting point dropped and came back, say) is the same player,
     // not a new one: the new connection takes the old one's place.
     const old = NET.conns.find(x => x.conn.peer === conn.peer);
     if (old) { NET.conns = NET.conns.filter(x => x !== old); try { old.conn.close(); } catch (e) { /* ignore */ } }
-    const c = { conn, id: old ? old.id : ++NET.nextId, name: old ? old.name : 'Player', look: old && old.look, kind: old && old.kind, ping: 0, sentAt: 0, heard: performance.now() };
+    const c = { conn, id: old ? old.id : String(++NET.nextId), name: old ? old.name : 'Player', ping: 0, sentAt: 0, heard: performance.now() };
     NET.conns.push(c);
+    try { conn.send({ _: 'hi', you: c.id }); } catch (e) { /* ignore */ }
     conn.on('data', d => {
       if (!d || typeof d !== 'object') return;
       c.heard = performance.now();
-      if (d.t === 'hello' || d.t === 'look') { if (d.t === 'hello') c.name = String(d.name || 'Player').slice(0, 12); c.look = cleanLook(d.look); c.kind = KINDS.some(k => k[0] === d.kind) ? d.kind : 'husk'; netRoster();
-        if (d.t === 'hello' && NET.match && NET.match.phase === 'pick') matchTell(); }      // joined while a pick is open: they are shown it, and choose with the rest
-      else if (d.t === 'pong') c.ping = Math.round(performance.now() - c.sentAt);
-      else if (d.to) netRoute(d, c);
-      else if (d.t === 'choose') matchChoose(c.id, d.kind);
+      if (d._ === 'pong') c.ping = Math.round(performance.now() - c.sentAt);
+      else if (d._ === 'to') {                                             // for everybody, for me, or for one of the others: pass it on
+        if (d.to === '*') { NET.conns.forEach(x => { if (x !== c) { try { x.conn.send({ _: 'from', from: c.id, d: d.d }); } catch (e) { /* ignore */ } } }); netGot(d.d, c.id); }
+        else if (d.to === NET.myId) netGot(d.d, c.id);
+        else { const x = NET.conns.find(q => q.id === d.to); if (x) { try { x.conn.send({ _: 'from', from: c.id, d: d.d }); } catch (e) { /* ignore */ } } }
+      }
     });
     conn.on('close', () => netDrop(c));
   });
@@ -3718,18 +3861,11 @@ function netDrop(c) {              // host only: this player has gone, whether t
   if (NET.conns.indexOf(c) < 0) return;
   NET.conns = NET.conns.filter(x => x !== c);
   try { c.conn.close(); } catch (e) { /* ignore */ }
-  if (NET.game && NET.game.sv === c.id) netRoute({ t: 'over', to: 'all', cause: 'left' }, c);      // the survivor has gone: the round is over
-  netRoster();
-  if (NET.match && NET.match.phase === 'pick') matchPick();                                         // someone left during the pick: begin it again without them
-}
-function netRoster() {             // host only: the list of who is in, sent to everyone whenever it changes
-  NET.roster = [{ id: 0, name: NET.me, ping: 0, host: true, look: LOOK, kind: KIND }].concat(NET.conns.map(c => ({ id: c.id, name: c.name, ping: c.ping, look: c.look, kind: c.kind || 'husk' })));
-  NET.conns.forEach(c => { try { c.conn.send({ t: 'roster', you: c.id, list: NET.roster, bots: BOTS }); } catch (e) { /* ignore */ } });
-  drawLobby(); mpRosterChanged();
+  memberLeft(c.id);
 }
 function netPing() {
   NET.conns.slice().forEach(c => { if (performance.now() - c.heard > 10000) netDrop(c); });       // a closed tab does not always say goodbye
-  NET.conns.forEach(c => { c.sentAt = performance.now(); try { c.conn.send({ t: 'ping' }); } catch (e) { /* ignore */ } });
+  NET.conns.forEach(c => { c.sentAt = performance.now(); try { c.conn.send({ _: 'ping' }); } catch (e) { /* ignore */ } });
   if (NET.peer && NET.peer.disconnected && !NET.peer.destroyed) { try { NET.peer.reconnect(); } catch (e) { /* ignore */ } }      // keep asking to be listed again
   netRoster();
 }
@@ -3738,11 +3874,11 @@ function netJoin(code) {
   if (!/^\d{4}$/.test(code)) { mpSay('The code is four digits.'); return; }
   if (!window.Peer) { mpSay('This browser cannot do multiplayer.'); return; }
   const peer = new Peer({ config: ICE });
-  NET.peer = peer; NET.role = 'client'; NET.code = code; NET.me = netName();
+  NET.peer = peer; NET.via = 'peer'; NET.role = 'client'; NET.code = code; NET.me = netName(); NET.hostId = '0';
   mpSay('Looking for game ' + code + '…');
   let conn = null, reached = false, answered = false, dialled = false;
   const stage = s => { if (NET.peer === peer && !NET.host) mpSay(s); };
-  const fail = why => { if (NET.peer !== peer) return; clearTimeout(giveUp); clearInterval(watch); clearInterval(knock); netClose(); show('multi'); mpSay(why); };
+  const fail = why => { if (NET.peer !== peer) return; clearTimeout(giveUp); clearInterval(watch); netClose(); show('multi'); mpSay(why); };
   // Twenty seconds, and then say which step it stopped at: that is the difference between a host whose page is not answering
   // and two networks that will not link.
   const giveUp = setTimeout(async () => {
@@ -3753,34 +3889,25 @@ function netJoin(code) {
       : 'The host answered, but your two internet connections would not link directly, and there is no relay to fall back on. Try with somebody else hosting.' + more);
   }, 20000);
   const watch = setInterval(() => { const pc = conn && conn.peerConnection; if (pc && pc.remoteDescription && !answered) { answered = true; stage('The host answered. Connecting to them…'); } }, 250);
-  let knock = 0;
   peer.on('open', () => {
     if (dialled) return;               // 'open' can come again if the link to the meeting point is renewed: one call to the host is enough
     dialled = true; reached = true;
     stage('Calling the host of game ' + code + '…');
     conn = peer.connect(NS + code, { reliable: true });
     conn.on('open', () => {
-      const hello = () => { try { conn.send({ t: 'hello', name: NET.me, look: LOOK, kind: KIND }); } catch (e) { /* ignore */ } };
       clearTimeout(giveUp); clearInterval(watch); stage('Connected. Waiting to be let in…');
-      NET.host = conn; NET.heard = performance.now(); hello();
+      NET.host = conn; NET.heard = performance.now();
       let tries = 0;                   // connected, but not let in: knock again, and give up if nobody ever answers
-      knock = setInterval(() => { if (NET.peer !== peer || mode !== 'multi') { clearInterval(knock); return; } if (++tries > 5) fail('Got through to the host, but their game never let you in. The host should reload their page and host again.'); else hello(); }, 2500);
+      NET.knock = setInterval(() => { if (NET.peer !== peer || mode !== 'multi') { clearInterval(NET.knock); return; } if (++tries > 5) fail('Got through to the host, but their game never let you in. The host should reload their page and host again.'); else netHello(); }, 2500);
       NET.pingT = setInterval(() => { if (performance.now() - NET.heard > 20000) fail('Lost touch with the host.'); }, 3000);
     });
     conn.on('data', d => {
       if (!d || typeof d !== 'object') return;
       NET.heard = performance.now();
-      if (d.t === 'roster') {       // who is in: sent whenever it changes, and every two seconds besides. Only the join screen gives way to the lobby for it
-        NET.roster = d.list; NET.myId = d.you; NET.bots = d.bots;
-        if (mode === 'lobby') drawLobby(); else if (mode === 'multi') showLobby();
-        mpRosterChanged();
-      }
-      else if (d.t === 'start') mpBegin(d);
-      else if (d.t === 'pick') gotPick(d);
-      else if (d.t === 'final') showBoard(d);
-      else if (d.to) mpGot(d);
-      else if (d.t === 'ping') conn.send({ t: 'pong' });
-      else if (d.t === 'full') NET.kicked = 'That game is full.';
+      if (d._ === 'hi') { NET.myId = String(d.you); netHello(); }          // the host has given me a number: say who I am
+      else if (d._ === 'from') netGot(d.d, String(d.from));
+      else if (d._ === 'ping') conn.send({ _: 'pong' });
+      else if (d._ === 'full') NET.kicked = 'That game is full.';
     });
     conn.on('close', () => fail(NET.kicked || 'The host has gone.'));
   });
@@ -3794,7 +3921,7 @@ function setLook(l) {              // what I am wearing: remember it, show it, t
   try { localStorage.setItem('quantum-lock.look', JSON.stringify(LOOK)); } catch (e) { /* private window */ }
   if (gl) { if (lookBody) gl.deleteBuffer(lookBody.buf); lookBody = mkBuf(buildBody(LOOK, POSES.stand)); }
   WARDROBE.forEach((w, i) => { const el = $('look' + i); if (el) el.textContent = w[1][LOOK[i]]; });
-  if (NET.role === 'host') netRoster(); else if (NET.host) { try { NET.host.send({ t: 'look', look: LOOK, kind: KIND }); } catch (e) { /* ignore */ } }
+  if (NET.role === 'host') netRoster(); else if (NET.role === 'client') netTo(NET.hostId, { t: 'look', look: LOOK, kind: KIND });
 }
 function buildLookRows() {
   const box = $('lookRows');
@@ -3813,7 +3940,7 @@ function setKind(k) {
   try { localStorage.setItem('quantum-lock.kind', KIND); } catch (e) { /* private window */ }
   const d = KINDS.find(x => x[0] === KIND);
   if ($('kindName')) { $('kindName').textContent = d[1]; $('kindHelp').textContent = d[2] + ' If two of you choose the same special statue, the one higher in the list gets it.'; }
-  if (NET.role === 'host') netRoster(); else if (NET.host) { try { NET.host.send({ t: 'look', look: LOOK, kind: KIND }); } catch (e) { /* ignore */ } }
+  if (NET.role === 'host') netRoster(); else if (NET.role === 'client') netTo(NET.hostId, { t: 'look', look: LOOK, kind: KIND });
 }
 function drawLook(now) {           // the figure in the lobby, turning slowly in torchlight. It borrows the game's canvas.
   if (mode !== 'lobby' || !gl) return;
@@ -3841,17 +3968,21 @@ function drawLook(now) {           // the figure in the lobby, turning slowly in
 function drawLobby() {
   if (mode !== 'lobby') return;
   const host = NET.role === 'host', n = NET.roster.length;
-  $('lobbyTitle').textContent = 'Game ' + NET.code;
-  $('lobbyHelp').textContent = host ? 'Give the others this code. Everyone who has joined is listed here.' : 'You are in. Waiting for the host.';
+  const seated = NET.roster.some(r => r.id === NET.myId), playing = !!(NET.match && NET.match.phase);
+  $('lobbyTitle').textContent = NET.code ? 'Game ' + NET.code : 'The Arcade room';
+  $('lobbyHelp').textContent = NET.via === 'arcade' && !NET.code ? 'Everyone who opens multiplayer here without a code is in this room.' + (host ? ' You have been here longest, so you start the game.' : '')
+    : host ? 'Give the others this code. Everyone who has joined is listed here.' : 'You are in. Waiting for the host.';
   const ol = $('roster'); ol.textContent = '';
   NET.roster.forEach(r => {
     const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('small');
-    a.textContent = r.name + (r.id === (host ? 0 : NET.myId) ? ' (you)' : '');
-    b.textContent = r.host ? 'host' : r.ping ? r.ping + ' ms' : '…';
+    a.textContent = r.name + (r.id === NET.myId ? ' (you)' : '');
+    b.textContent = r.host ? 'host' : r.ping ? r.ping + ' ms' : NET.via === 'arcade' ? '' : '…';
     li.appendChild(a); li.appendChild(b); ol.appendChild(li);
   });
-  $('lobbyMsg').textContent = n < 2 ? 'It needs at least two of you.' : (host ? 'Start when everyone is in. ' : 'The host starts the game. ') + 'Each of you has one turn as the survivor; the rest of the time you are a statue.';
-  $('lobbyStart').hidden = !host; $('lobbyStart').disabled = n < 2;
+  $('lobbyMsg').textContent = !seated && n ? 'This game has its six players. You will be let in when somebody leaves.' : playing ? 'A game is being played. You are in from the next round.'
+    : n < 2 ? (NET.via === 'arcade' && NET.code ? 'Nobody else is here yet. If you were joining friends, check the code.' : 'It needs at least two of you.')
+    : (host ? 'Start when everyone is in. ' : 'The host starts the game. ') + 'Each of you has one turn as the survivor; the rest of the time you are a statue.' + (NET.waiting ? ' ' + NET.waiting + ' more waiting for a seat.' : '');
+  $('lobbyStart').hidden = !host; $('lobbyStart').disabled = n < 2 || playing;
   const sp = Math.max(1, n - 1), bn = botsNow();
   $('botsN').textContent = bn; $('botsLess').hidden = $('botsMore').hidden = !host; $('botsLess').disabled = bn <= 0; $('botsMore').disabled = bn >= botsMax();
   $('botsNote').textContent = (host ? '' : 'The host sets this. ') + 'Statues in a round: ' + (sp + bn) + ' (' + sp + (sp === 1 ? ' player' : ' players') + ', ' + bn + ' run by the computer). Never more than five.';
@@ -3983,30 +4114,15 @@ function drawMarks(e) {
 const SV = { x: 0, z: 0, yaw: 0, pitch: 0, tx: 0, tz: 0, tyaw: 0, tpitch: 0, beam: 0, got: false, walked: 0 };
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const mpName = id => { const r = NET.roster.find(x => x.id === id); return r ? r.name : 'the survivor'; };
-function netSend(d) {              // game traffic. to: 'all' is everyone but me, 'sv' is whoever is the survivor
-  if (NET.role === 'host') netRoute(d, null);
-  else if (NET.host) { try { NET.host.send(d); } catch (e) { /* ignore */ } }
-}
-function netRoute(d, from) {       // host only: pass it on, and take it in if it is for me too
-  if (d.to === 'sv') {
-    if (NET.game && NET.game.sv === 0) mpGot(d);
-    else { const c = NET.conns.find(x => NET.game && x.id === NET.game.sv); if (c && c !== from) { try { c.conn.send(d); } catch (e) { /* ignore */ } } }
-  } else {
-    NET.conns.forEach(c => { if (c !== from) { try { c.conn.send(d); } catch (e) { /* ignore */ } } });
-    if (from) mpGot(d);
-    if (from && d.t === 'over') matchOver(d);
-  }
-}
-function mpGot(d) {
-  if (d.t === 's') mpApply(d);
-  else if (d.t === 'over') mpOver(d);
+function mpGot(d, from) {
+  if (d.t === 's') { if (NET.game && from === NET.game.sv) mpApply(d); }
   else if (d.t === 'm' && G && G.mp && G.mp.role === 'survivor' && !G.over) {
     const a = G.angels[d.i];
-    if (a && a.human !== undefined) { a.hidden = !!d.h; if (!a.lit && !G.hushed) { a.x = d.x; a.z = d.z; a.moving = !!d.mv; } }     // it only moves while nobody is looking
+    if (a && a.human === from) { a.hidden = !!d.h; if (!a.lit && !G.hushed) { a.x = d.x; a.z = d.z; a.moving = !!d.mv; } }     // it only moves while nobody is looking
   }
   else if ((d.t === 'grab' || d.t === 'scream') && G && G.mp && G.mp.role === 'survivor' && !G.over) {
     const a = G.angels[d.i], e = ctx.currentTime - G.t0;
-    if (!a || a.human === undefined || G.hushed) return;
+    if (!a || a.human !== from || G.hushed) return;
     const dist = Math.hypot(a.x - P.x, a.z - P.z);
     // A grab only lands from right on top of you, unseen, once the first forty seconds are up. (A little slack for the link.)
     if (d.t === 'grab') { if (!a.hidden && !a.lit && !DBG.noCatch && e >= GRACE && dist < GRAB_R + 0.25) { G.cause = 'caught'; G.by = d.i; scare(); } }
@@ -4014,23 +4130,42 @@ function mpGot(d) {
   }
 }
 // A game is a match: everyone has one turn as the survivor. Before each round there are twenty seconds in which the statue
-// players each pick a kind; the round starts as soon as they all have. The host keeps the match and the scores.
-const kindFree = (picks, id, k) => Object.keys(picks).filter(o => +o !== id && picks[o] === k).length < (k === 'husk' ? 2 : 1);     // two husks, one of each other kind
+// players each pick a kind; the round starts as soon as they all have. The host runs the match; every machine keeps a copy of
+// where it stands (matchState, matchAdopt, and matchOver run everywhere), so that in the Arcade a new host can carry on.
+const kindFree = (picks, id, k) => Object.keys(picks).filter(o => o !== id && picks[o] === k).length < (k === 'husk' ? 2 : 1);     // two husks, one of each other kind
 // you may not be what you were last round, unless nothing else is left
 const mayPick = (picks, last, id, k) => kindFree(picks, id, k) && (last[id] !== k || !KINDS.some(x => x[0] !== k && kindFree(picks, id, x[0])));
 const matchStatues = () => NET.roster.map(r => r.id).filter(id => id !== NET.match.sv);
+const matchState = () => { const m = NET.match; return { order: m.order, turn: m.turn, total: m.total, last: m.last, picks: m.picks, gain: m.gain, sv: m.sv, phase: m.phase, users: m.users }; };
+function matchAdopt(s) {           // not the host: take the host's word for where the match stands
+  if (!s) return;
+  NET.match = Object.assign(NET.match || { timer: 0, ends: 0 }, { order: s.order || [], turn: s.turn || 0, total: s.total || {}, last: s.last || {}, picks: s.picks || {}, gain: s.gain || {}, sv: s.sv, phase: s.phase || 'pick', users: s.users || {} });
+}
 function matchStart() {
-  NET.match = { order: [], turn: 0, total: {}, last: {}, picks: {}, gain: {}, phase: '', timer: 0, ends: 0, sv: 0 };
+  NET.match = { order: [], turn: 0, total: {}, last: {}, picks: {}, gain: {}, users: {}, phase: '', timer: 0, ends: 0, sv: '' };
   matchPick();
+}
+function matchSeats() {            // host: who is in has changed during a match
+  const m = NET.match;
+  if (!m) return;
+  NET.roster.forEach(r => {          // somebody who dropped out and came back has a new id (the Arcade says who they are): their score, and the turn they have had, go with them
+    if (r.user === undefined || m.order.indexOf(r.id) >= 0 || m.total[r.id] !== undefined) return;
+    const old = Object.keys(m.users).find(id => m.users[id] === r.user && id !== r.id && !NET.roster.some(x => x.id === id));
+    if (old === undefined) return;
+    const at = m.order.indexOf(old); if (at >= 0) m.order[at] = r.id;
+    m.total[r.id] = m.total[old] || 0; delete m.total[old]; delete m.users[old];
+    if (m.last[old]) { m.last[r.id] = m.last[old]; delete m.last[old]; }
+  });
+  NET.roster.forEach(r => { m.users[r.id] = r.user; if (m.order.indexOf(r.id) < 0) { m.order.push(r.id); m.total[r.id] = m.total[r.id] || 0; } });      // anyone who joined late gets a turn too
 }
 function matchPick() {             // the pick for the next turn, or the end if everyone has had theirs
   const m = NET.match;
-  clearInterval(m.timer);
-  NET.roster.forEach(r => { if (m.order.indexOf(r.id) < 0) { m.order.push(r.id); m.total[r.id] = m.total[r.id] || 0; } });      // anyone who joined late gets a turn too
+  clearInterval(m.timer); clearTimeout(m.timer);
+  matchSeats();
   m.order = m.order.filter((id, i) => i < m.turn || NET.roster.some(r => r.id === id));                                       // anyone who left before their turn loses it
   if (m.turn >= m.order.length || NET.roster.length < 2) { matchFinal(); return; }
   m.sv = m.order[m.turn]; m.picks = {}; m.phase = 'pick';
-  m.ends = m.turn === 0 ? Infinity : performance.now() + 20000;      // the first round waits for everyone; after that there are twenty seconds
+  m.ends = m.turn === 0 || DBG.noPickClock ? Infinity : performance.now() + 20000;      // the first round waits for everyone; after that there are twenty seconds
   NET.game = null;
   matchTell();
   m.timer = setInterval(() => {
@@ -4040,8 +4175,8 @@ function matchPick() {             // the pick for the next turn, or the end if 
   }, 200);
 }
 function matchTell() {             // everyone is shown the state of the pick
-  const m = NET.match, msg = { t: 'pick', turn: m.turn, of: m.order.length, sv: m.sv, left: m.ends === Infinity ? -1 : Math.max(0, (m.ends - performance.now()) / 1000), picks: m.picks, last: m.last, total: m.total, gain: m.gain };
-  NET.conns.forEach(c => { try { c.conn.send(msg); } catch (e) { /* ignore */ } });
+  const m = NET.match, msg = Object.assign({ t: 'pick', of: m.order.length, left: m.ends === Infinity ? -1 : Math.max(0, (m.ends - performance.now()) / 1000) }, matchState());
+  netAll(msg);
   gotPick(msg);
 }
 function matchChoose(id, kind) {
@@ -4062,8 +4197,8 @@ function matchGo() {               // begin the round: each statue player gets t
   }
   delete m.last[m.sv];             // the survivor was nothing last round, so next round they may be anything
   const free = [0, 4, 2, 3, 1].filter(x => !used[x]), out = free.slice(Math.min(BOTS, free.length));      // the computer plays as many of the rest as the host asked for; the others sit the round out
-  const msg = { t: 'start', seed: Math.floor(Math.random() * 1e9), sv: m.sv, slots, out };
-  NET.conns.forEach(c => { try { c.conn.send(msg); } catch (e) { /* ignore */ } });
+  const msg = { t: 'start', seed: Math.floor(Math.random() * 1e9), sv: m.sv, slots, out, last: m.last };
+  netAll(msg);
   mpBegin(msg);
 }
 // The round is over. The survivor scores as in a game for one. A statue player scores 5 a second in the light (up to 400),
@@ -4083,13 +4218,14 @@ function matchOver(d) {
   }
   for (const id in m.gain) m.total[id] = (m.total[id] || 0) + m.gain[id];
   m.turn++;
-  m.timer = setTimeout(matchPick, 6500);      // long enough for everyone to see how the round ended
+  if (NET.role === 'host') m.timer = setTimeout(matchPick, 6500);      // long enough for everyone to see how the round ended
 }
 function matchFinal() {
   const m = NET.match;
   const board = NET.roster.filter(r => m.total[r.id] !== undefined).map(r => ({ id: r.id, name: r.name, look: r.look, total: m.total[r.id] })).sort((a, b) => b.total - a.total);
   const msg = { t: 'final', board };
-  NET.conns.forEach(c => { try { c.conn.send(msg); } catch (e) { /* ignore */ } });
+  netAll(msg);
+  clearInterval(m.timer); clearTimeout(m.timer);
   NET.match = null; NET.game = null;
   showBoard(msg);
 }
@@ -4103,24 +4239,24 @@ function gotPick(d) {
   drawPick();
 }
 function drawPickClock() {
-  const d = PICK.d, mine = NET.role === 'host' ? 0 : NET.myId, left = Math.max(0, Math.ceil((PICK.ends - performance.now()) / 1000));
-  const waiting = NET.roster.filter(r => r.id !== d.sv && !d.picks[r.id]).map(r => r.name);
-  $('pickMsg').textContent = !waiting.length ? 'Everyone has chosen. Starting.' : PICK.ends === Infinity ? (mine !== d.sv && !d.picks[mine] ? 'Choose your statue. The round starts when everyone has.' : 'Waiting for ' + waiting.join(', ') + '.')
-    : (mine !== d.sv && !d.picks[mine] ? 'Choose within ' : 'Waiting for ' + waiting.join(', ') + ': ') + left + ' s.';
+  const d = PICK.d, mine = NET.myId, left = Math.max(0, Math.ceil((PICK.ends - performance.now()) / 1000));
+  const waiting = NET.roster.filter(r => r.id !== d.sv && !d.picks[r.id]).map(r => r.name), choosing = mine !== d.sv && !d.picks[mine] && NET.roster.some(r => r.id === mine);
+  $('pickMsg').textContent = !waiting.length ? 'Everyone has chosen. Starting.' : PICK.ends === Infinity ? (choosing ? 'Choose your statue. The round starts when everyone has.' : 'Waiting for ' + waiting.join(', ') + '.')
+    : (choosing ? 'Choose within ' : 'Waiting for ' + waiting.join(', ') + ': ') + left + ' s.';
 }
 function drawPick() {
-  const d = PICK.d, mine = NET.role === 'host' ? 0 : NET.myId, sv = mine === d.sv;
+  const d = PICK.d, mine = NET.myId, sv = mine === d.sv, seated = NET.roster.some(r => r.id === mine);
   $('pickTitle').textContent = 'Round ' + (d.turn + 1) + ' of ' + d.of;
-  $('pickWho').textContent = sv ? 'You are the survivor this round. The others are choosing their statues.' : mpName(d.sv) + ' is the survivor. Choose what kind of statue to be.';
-  const box = $('pickKinds'); box.textContent = ''; box.hidden = sv;
-  if (!sv) for (const k of KINDS) {
+  $('pickWho').textContent = !seated ? 'This game has its six players. You will be let in when somebody leaves.' : sv ? 'You are the survivor this round. The others are choosing their statues.' : mpName(d.sv) + ' is the survivor. Choose what kind of statue to be.';
+  const box = $('pickKinds'); box.textContent = ''; box.hidden = sv || !seated;
+  if (!sv && seated) for (const k of KINDS) {
     const b = document.createElement('button'), h = document.createElement('b'), s = document.createElement('small'), e = document.createElement('em');
     const takenBy = NET.roster.filter(r => r.id !== mine && d.picks[r.id] === k[0]).map(r => r.name), ok = mayPick(d.picks, d.last, mine, k[0]);
     h.textContent = k[1]; s.textContent = k[2];
     e.textContent = d.picks[mine] === k[0] ? 'Yours' : !kindFree(d.picks, mine, k[0]) ? 'Taken by ' + takenBy.join(' and ') : !ok ? 'You were this last round' : takenBy.length ? 'One taken by ' + takenBy.join(', ') + '; one left' : '';
     b.id = 'pick-' + k[0]; b.disabled = !ok && d.picks[mine] !== k[0]; if (d.picks[mine] === k[0]) b.className = 'on';
     b.appendChild(h); b.appendChild(s); b.appendChild(e);
-    b.addEventListener('click', () => { if (NET.role === 'host') matchChoose(0, k[0]); else if (NET.host) { try { NET.host.send({ t: 'choose', kind: k[0] }); } catch (x) { /* ignore */ } } });
+    b.addEventListener('click', () => netTo(NET.hostId, { t: 'choose', kind: k[0] }));
     box.appendChild(b);
   }
   const ol = $('pickScores'); ol.textContent = '';
@@ -4156,7 +4292,7 @@ function showBoard(d) {
   BOARD = d.board; PICK = null;
   if (G && !G.over) { G.over = true; hush(); }
   show('board');
-  const ol = $('boardList'), mine = NET.role === 'host' ? 0 : NET.myId; ol.textContent = '';
+  const ol = $('boardList'), mine = NET.myId; ol.textContent = '';
   const names = $('boardNames'); names.textContent = '';
   BOARD.forEach((p, i) => {
     const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('small'), tag = document.createElement('span');
@@ -4197,9 +4333,10 @@ function drawBoard(now) {
   setTimeout(() => requestAnimationFrame(drawBoard), 30);
 }
 function mpBegin(m) {              // everyone: build the same house from the same seed and take your part
-  initAudio();
-  const mine = NET.role === 'host' ? 0 : NET.myId;
+  const mine = NET.myId;
   NET.game = { sv: m.sv, slots: m.slots };
+  if (mine !== m.sv && m.slots[mine] === undefined) { PICK = null; if (mode !== 'game') showLobby(); return; }      // no part in this round (no seat, or too late for it): wait in the lobby
+  initAudio();
   if (gl && mine !== m.sv) makeSvBody(lookOf(m.sv));
   if (!rebuild(m.seed)) { $('lobbyMsg').textContent = 'This browser could not build the house.'; return; }
   startGame({ role: mine === m.sv ? 'survivor' : 'statue', me: m.slots[mine], sv: m.sv, slots: m.slots, out: m.out || [] });
@@ -4332,19 +4469,33 @@ $('again').addEventListener('click', () => { initAudio(); if (chk.side) ping(chk
 $('start').addEventListener('click', () => startGame());
 $('toMulti').addEventListener('click', () => {
   try { $('mpName').value = localStorage.getItem('quantum-lock.name') || ''; } catch (e) { /* private window */ }
+  const arc = inArcade();          // in the Arcade it knows who everybody is and passes the messages; elsewhere, a name and a host
+  $('mpNameRow').hidden = arc; $('mpRoomRow').hidden = !arc; $('mpHost').textContent = arc ? 'Make a private game' : 'Host a game';
+  $('mpIntro').textContent = 'One of you is the survivor and the rest are the statues, and you take it in turns. ' + (arc ? 'Play with whoever else is here, or make a private game and give your friends its four-digit code.' : 'One person hosts, and gives the others a four-digit code.');
   mpSay(''); show('multi');
 });
-$('mpBack').addEventListener('click', () => { netClose(); show('intro'); });
-$('mpHost').addEventListener('click', () => { initAudio(); netHost(0); });       // the sound has to be switched on by a click, and this is one
-$('lobbyStart').addEventListener('click', () => { if (NET.role === 'host' && NET.roster.length > 1) matchStart(); });
+const joinCode = () => { const code = $('mpCode').value.trim(); initAudio(); if (!inArcade()) netJoin(code); else if (/^\d{4}$/.test(code)) arcJoin(code); else mpSay('The code is four digits.'); };
+$('mpBack').addEventListener('click', () => { if (!netLeave()) show('intro'); });
+$('mpRoom').addEventListener('click', () => { initAudio(); arcJoin(''); });      // the sound has to be switched on by a click, and this is one
+$('mpHost').addEventListener('click', () => { initAudio(); if (inArcade()) arcJoin(String(1000 + Math.floor(Math.random() * 9000))); else netHost(0); });
+$('lobbyStart').addEventListener('click', () => { if (NET.role === 'host' && NET.roster.length > 1 && !NET.match) matchStart(); });
 $('boardBack').addEventListener('click', () => showLobby());
-$('mpJoin').addEventListener('click', () => { initAudio(); netJoin($('mpCode').value.trim()); });
-$('mpCode').addEventListener('keydown', e => { if (e.key === 'Enter') netJoin($('mpCode').value.trim()); });
-$('lobbyLeave').addEventListener('click', () => { netClose(); show('multi'); mpSay(''); });
+$('mpJoin').addEventListener('click', joinCode);
+$('mpCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinCode(); });
+$('lobbyLeave').addEventListener('click', () => { if (!netLeave()) { show('multi'); mpSay(''); } });
 $('botsLess').addEventListener('click', () => setBots(botsNow() - 1));
 $('botsMore').addEventListener('click', () => setBots(botsNow() + 1));
 addEventListener('pagehide', netClose);
 
+// In multiplayer the survivor's machine runs the round for everybody, and a browser stops drawing a page that is hidden. So
+// while the survivor has another tab in front, their round is stepped from a timer instead, a tenth of a second at a time
+// (timers on a hidden page come about once a second, so each call catches up). The statues go on without them.
+setInterval(() => {
+  if (!document.hidden || !G || G.over || !G.mp || G.mp.role !== 'survivor' || !ctx || ctx.state !== 'running') { if (G) G.hidAt = 0; return; }
+  const now = performance.now(), n = clamp(Math.round((now - (G.hidAt || now - 100)) / 100), 1, 12);
+  G.hidAt = now;
+  for (let i = 0; i < n && G && !G.over; i++) { cancelAnimationFrame(G.raf); G.last = now - 100; tick(now); }
+}, 100);
 // The clock runs on audio time, so it stops while the tab is hidden. They don't.
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
@@ -4396,12 +4547,12 @@ window.__ql.music = () => ({ on: musicOn, parts: musicBufs && musicBufs.map(m =>
 window.__ql.mp = () => G && G.mp && { kind: G.mp.kind, used: !!G.mp.used, hidden: G.mp.role === 'statue' && !!G.angels[G.mp.me].hidden, marks: (G.marks || []).map(k => k.label), goal: $('goal').textContent, say: $('say').textContent,
   role: G.mp.role, me: G.mp.me, sv: G.mp.sv, held: !!G.held, hot: !!G.hot, SV: { x: SV.x, z: SV.z, yaw: SV.yaw, beam: SV.beam, cycle: SV.cycle || 0 }, body: svBody ? Object.keys(svBody).length : 0, title: $('endTitle').textContent };
 window.__ql.look = l => { if (l) setLook(l); return LOOK; };
-window.__ql.choose = k => { if (NET.role === 'host') matchChoose(0, k); else NET.host.send({ t: 'choose', kind: k }); };
+window.__ql.choose = k => netTo(NET.hostId, { t: 'choose', kind: k });
 window.__ql.match = () => ({ pick: PICK && Object.assign({}, PICK.d, { left: PICK.ends === Infinity ? -1 : Math.round((PICK.ends - performance.now()) / 1000) }), board: BOARD, host: NET.match && { phase: NET.match.phase, turn: NET.match.turn, total: NET.match.total, gain: NET.match.gain } });
 window.__ql.pace = (vx, vz) => mpPace(vx, vz);
 window.__ql.grab = () => mpGrab();
 window.__ql.ability = () => mpAbility();
-window.__ql.net = () => ({ ages: NET.conns.map(c => Math.round(performance.now() - c.heard)), game: NET.game && NET.game.sv, role: NET.role, code: NET.code, myId: NET.myId, open: !!(NET.peer && NET.peer.open), roster: NET.roster });
+window.__ql.net = () => ({ ages: NET.conns.map(c => Math.round(performance.now() - c.heard)), game: NET.game && NET.game.sv, role: NET.role, via: NET.via, code: NET.code, myId: NET.myId, hostId: NET.hostId, open: !!(NET.peer && NET.peer.open) || !!NET.room, roster: NET.roster, waiting: NET.waiting, stale: NET.stale });
 window.__ql.peak = () => { const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); let m = 0; for (let i = 0; i < b.length; i++) m = Math.max(m, Math.abs(b[i])); return m; };
 window.__ql.shriek = dist => { const f = forward(), d = dist || 2.6; shriek(P.x + f[0] * d, 1.6, P.z + f[2] * d); };   // the sleeper's shriek, in front of you
 window.__ql.path = (x, z) => ({ field: Array.from(field), blocked: Array.from(pathBlocked), solids: SOLIDS.filter(b => x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) });
